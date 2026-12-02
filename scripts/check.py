@@ -1887,28 +1887,53 @@ A21_GROUPS: List[Tuple[str, Tuple[str, ...]]] = [
 A21_THRESHOLD = 3  # 同一段内 ≥3 个不同词 = 正文已被文学化叙述占领，按整段问题处理
 
 
+_A21_SECTION_RE = re.compile(
+    r"^(SCENE CONTEXT|ACTIVE REFERENCES|CONTINUITY RULE|FORMAT|CAMERA / EDITING|"
+    r"AUDIO|LIGHTING|NO|PERFORMANCE LOCK|FACE LOCK|ENDING FRAME)\b")
+_A21_LOCK_RE = re.compile(r"^[^：:]{0,8}锁[：:]")
+
+
 def _a21_body_lines(block: List[Tuple[int, str]]) -> List[Tuple[int, str]]:
-    """段内提示词正文（保留文件绝对行号；跳过【负面提示词】节）。"""
+    """段内提示词正文（保留文件绝对行号）。
+
+    跳过：负面提示词节、元信息块（【…】与表格行）、锁定清单（X锁：字段与
+    PERFORMANCE LOCK / FACE LOCK 块）——情绪弧线按规则留在锁里，锁不是正文
+    （prompt-video 0.14），A21 不扫。有围栏时只取围栏内；无围栏时整块按正文，
+    但锁与元信息过滤两条路径共用（审查反馈 2026-12-02 第 2 轮）。
+    """
     out: List[Tuple[int, str]] = []
     cur: List[Tuple[int, str]] = []
-    inside = False
+    in_lock = False  # PERFORMANCE LOCK / FACE LOCK 块（内容不是拍摄指令）
     has_fence = any(t.strip().startswith("```") for _no, t in block)
+    inside = not has_fence  # 无围栏：整块都算正文
     for no, text in block:
-        if text.strip().startswith("```"):
+        s = text.strip()
+        if s.startswith("```"):
             if inside and cur:
                 out.extend(_drop_negative_section(cur))
                 cur = []
             inside = not inside
+            in_lock = False
             continue
-        if inside:
-            cur.append((no, text))
+        if not inside:
+            continue
+        if not has_fence and s.startswith((">", "#", "|")):
+            continue
+        if _A21_SECTION_RE.match(s) and s.split()[0] in ("PERFORMANCE", "FACE"):
+            in_lock = True
+            continue
+        if in_lock:
+            if not s or _A21_SECTION_RE.match(s) or s.startswith(("【", "#")) \
+                    or _TIME_RANGE_ANY_RE.match(s):
+                in_lock = False
+            else:
+                continue
+        if s.startswith(("【", "|")) or _A21_LOCK_RE.match(s):
+            continue
+        cur.append((no, text))
     if inside and cur:
         out.extend(_drop_negative_section(cur))
-    if has_fence and out:
-        return out
-    return _drop_negative_section([
-        (no, text) for no, text in block
-        if not text.strip().startswith((">", "#", "|"))])
+    return out
 
 
 def gate_a21(project: Project, partial: bool) -> List[Finding]:
@@ -3307,7 +3332,8 @@ def main(argv: List[str]) -> int:
     ap.add_argument("project_dir", nargs="?", help="项目目录（含 01-06 Markdown）")
     ap.add_argument("--partial", action="store_true",
                     help="只核对已有文档；缺文档的门静默跳过（全量要求 01-05 齐备）")
-    ap.add_argument("--gate", default=None, help="只跑指定门，可用逗号分隔，如 K1,K5")
+    ap.add_argument("--gate", nargs="?", const="", default=None,
+                    help="只跑指定门，可用逗号分隔，如 K1,K5（显式空值=用法错误）")
     ap.add_argument("--video-variant", default=None,
                     help="轻量项目：选择 视频生成提示词_<后缀>.md（如 9x16）")
     ap.add_argument("--batch", default=None,
@@ -3339,8 +3365,16 @@ def main(argv: List[str]) -> int:
     all_gates = GATES + OPTIONAL_GATES
     valid = {g for g, _ in all_gates}
     selected: Optional[set] = None
-    if args.gate:
+    if args.gate is not None:
+        if not args.gate.strip():
+            print("门列表为空：--gate 需要至少一个门（如 --gate K1,K17）；")
+            print("空列表=未执行任何检查，不作为通过。")
+            return 2
         wanted = {g.strip().upper() for g in args.gate.split(",") if g.strip()}
+        if not wanted:
+            print("门列表为空：--gate 需要至少一个门（如 --gate K1,K17）；")
+            print("空列表=未执行任何检查，不作为通过。")
+            return 2
         if "K18" in wanted:
             wanted.discard("K18")
             wanted.add("A20")
@@ -3350,12 +3384,18 @@ def main(argv: List[str]) -> int:
             print("未知门：%s（合法取值：%s）" % (", ".join(sorted(bad)), ", ".join(g for g, _ in all_gates)))
             return 2
         selected = wanted
-    elif args.batch:
+    elif args.batch is not None:
+        if not args.batch.strip():
+            print("批次为空：--batch 需要批次名（--batch-list 查看合法取值）")
+            return 2
         gates = batch_map.get(args.batch)
         if gates is None:
             print("未知批次：%s（合法取值：%s）" % (args.batch, ", ".join(batch_map)))
             return 2
         wanted = {g.strip().upper() for g in gates if g.strip()}
+        if not wanted:
+            print("批次 %s 的门列表为空——未执行任何检查，不作为通过" % args.batch)
+            return 2
         bad = wanted - valid
         if bad:
             print("批次 %s 含未知门：%s" % (args.batch, ", ".join(sorted(bad))))

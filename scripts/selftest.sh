@@ -132,8 +132,8 @@ else
 fi
 
 # ---------- 3b2. A21 可拍摄性（V3.26：心理/比喻/旁白 词表） ----------
-mkdir -p "$TMP/a21good" "$TMP/a21bad" "$TMP/a21soft"
-for d in a21good a21bad a21soft; do
+mkdir -p "$TMP/a21good" "$TMP/a21bad" "$TMP/a21soft" "$TMP/a21lock" "$TMP/a21lock2" "$TMP/a21lock3"
+for d in a21good a21bad a21soft a21lock a21lock2 a21lock3; do
   cat > "$TMP/$d/01_方案与剧本.md" <<'EOF'
 # t
 ## 整体方案
@@ -189,6 +189,58 @@ if python "$ROOT/scripts/check.py" "$TMP/a21soft" --gate A21 --partial > "$TMP/a
   ok
 else
   bad "A21 单个词应只提醒不拦" "$(tail -5 "$TMP/a21soft.txt")"
+fi
+# 锁定清单不是正文：表演锁里的情绪弧线允许抽象词（0.14「弧线留在锁里」；审查反馈 2026-12-02）
+cat > "$TMP/a21lock/04_视频提示词.md" <<'EOF'
+# t
+## 段落1（0-5s，生成5s）
+```text
+【本段锁定清单】
+表演锁：他心里一沉，仿佛丢了魂，命运要他开口。
+0.0s–2.0s
+他把盖章页翻过去，只递出没签名的一面。
+2.0s–5.0s
+手在半空停 0.5 秒才落下。
+```
+EOF
+cat > "$TMP/a21lock2/04_视频提示词.md" <<'EOF'
+# t
+## 段落1（0-5s，生成5s）
+```text
+PERFORMANCE LOCK
+情绪弧线：从心里发虚到仿佛被命运按住，全程收着演。
+
+0.0s–2.0s
+他把盖章页翻过去，只递出没签名的一面。
+2.0s–5.0s
+手在半空停 0.5 秒才落下。
+```
+EOF
+if python "$ROOT/scripts/check.py" "$TMP/a21lock" --gate A21 --partial > "$TMP/a21lock.txt" 2>&1; then
+  ok
+else
+  bad "A21 不应扫中文锁定清单" "$(tail -4 "$TMP/a21lock.txt")"
+fi
+if python "$ROOT/scripts/check.py" "$TMP/a21lock2" --gate A21 --partial > "$TMP/a21lock2.txt" 2>&1; then
+  ok
+else
+  bad "A21 不应扫 PERFORMANCE LOCK 块" "$(tail -4 "$TMP/a21lock2.txt")"
+fi
+# 无围栏提示词同样不扫锁（审查反馈第 2 轮：无围栏分支漏了锁过滤）
+cat > "$TMP/a21lock3/04_视频提示词.md" <<'EOF'
+# t
+## 段落1（0-5s，生成5s）
+【本段锁定清单】
+表演锁：他心里一沉，仿佛丢了魂，命运要他开口。
+0.0s–2.0s
+他把盖章页翻过去，只递出没签名的一面。
+2.0s–5.0s
+手在半空停 0.5 秒才落下。
+EOF
+if python "$ROOT/scripts/check.py" "$TMP/a21lock3" --gate A21 --partial > "$TMP/a21lock3.txt" 2>&1; then
+  ok
+else
+  bad "A21 无围栏也不应扫锁定清单" "$(tail -4 "$TMP/a21lock3.txt")"
 fi
 
 # ---------- 3c. K5 冲击帧/黑白闪纳入闪白家族（V3.26-D） ----------
@@ -247,6 +299,41 @@ if [ $? -eq 2 ] && grep -q "Node 子集不支持" "$TMP/node-a20.txt"; then
   ok
 else
   bad "Node 子集应拒绝 A20" "$(cat "$TMP/node-a20.txt")"
+fi
+
+# ---------- 4b. 空门列表必须报用法错（不作为通过；审查反馈 2026-12-02） ----------
+if python "$ROOT/scripts/check.py" "$TMP/fix" --partial --gate "," > "$TMP/empty-gate.txt" 2>&1; then
+  bad "空门列表应 exit 2 而非报通过" "$(cat "$TMP/empty-gate.txt")"
+else
+  rc=$?
+  if [ "$rc" -eq 2 ] && grep -q "门列表为空" "$TMP/empty-gate.txt"; then
+    ok
+  else
+    bad "空门列表应 exit 2 并说明原因（实际 $rc）" "$(cat "$TMP/empty-gate.txt")"
+  fi
+fi
+VIGEN_NODE_NO_DELEGATE=1 node "$ROOT/scripts/check.mjs" "$TMP/fix" --partial --gate "," > "$TMP/empty-gate-node.txt" 2>&1
+if [ $? -eq 2 ] && grep -q "门列表为空" "$TMP/empty-gate-node.txt"; then
+  ok
+else
+  bad "Node 空门列表应 exit 2" "$(cat "$TMP/empty-gate-node.txt")"
+fi
+# 显式空值 --gate= 也必须拒绝（审查反馈第 2 轮：空串被当成未传参跑了默认门）
+if python "$ROOT/scripts/check.py" "$TMP/fix" --partial --gate= > "$TMP/empty-gate-eq.txt" 2>&1; then
+  bad "--gate= 应 exit 2 而非跑默认门" "$(tail -3 "$TMP/empty-gate-eq.txt")"
+else
+  rc=$?
+  if [ "$rc" -eq 2 ] && grep -q "门列表为空" "$TMP/empty-gate-eq.txt"; then
+    ok
+  else
+    bad "--gate= 应 exit 2 并说明原因（实际 $rc）" "$(cat "$TMP/empty-gate-eq.txt")"
+  fi
+fi
+VIGEN_NODE_NO_DELEGATE=1 node "$ROOT/scripts/check.mjs" "$TMP/fix" --partial --gate= > "$TMP/empty-gate-eq-node.txt" 2>&1
+if [ $? -eq 2 ] && grep -q "门列表为空" "$TMP/empty-gate-eq-node.txt"; then
+  ok
+else
+  bad "Node --gate= 应 exit 2" "$(cat "$TMP/empty-gate-eq-node.txt")"
 fi
 
 # ---------- 5. 委托模式与 Python 一致 ----------
@@ -336,7 +423,36 @@ else
   bad "export episode filter" "$(cat "$TMP/export-episode.txt")"
 fi
 
+# 轻量模式别名与变体必须进交付包（审查反馈 2026-12-02：只导出了 01）
+if python - "$ROOT/scripts" "$TMP" > "$TMP/export-light.txt" 2>&1 <<'PY'
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+import export
+
+base = Path(sys.argv[2]) / "export-light"
+project = base / "project"
+project.mkdir(parents=True)
+names = ["01_方案与剧本.md", "图片生成提示词.md", "视频生成提示词.md", "视频生成提示词_9x16.md"]
+for name in names:
+    (project / name).write_bytes(b"# Light fixture\n")
+destination = base / "delivery"
+code = export.main(["export.py", str(project), "--out", str(destination)])
+assert code == 0, f"light export returned {code}"
+manifest = json.loads((destination / "manifest.json").read_text(encoding="utf-8"))
+paths = {item["path"] for item in manifest["files"]}
+assert paths == set(names), f"missing {sorted(set(names) - paths)}, extra {sorted(paths - set(names))}"
+PY
+then
+  ok
+else
+  bad "export light aliases" "$(cat "$TMP/export-light.txt")"
+fi
+
 if python - "$ROOT/scripts" "$TMP" > "$TMP/export-overwrite.txt" 2>&1 <<'PY'
+import json
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -373,18 +489,87 @@ assert run(snapshot) == 0
 source.write_bytes(b"# Updated fixture\n")
 remove = export.shutil.rmtree
 
-def remove_snapshot(path):
-    assert path == snapshot.resolve() and path.parent == base.resolve()
+def remove_snapshot(path, ignore_errors=False):
+    # 只允许清理快照本身或本次独占的随机备份名（审查反馈第 3 轮：撞名目录不可删）
+    assert path == snapshot.resolve() or path.name.startswith(".snapshot.bak-"), path
     remove(path)
 
 with patch.object(export.shutil, "rmtree", side_effect=remove_snapshot):
     assert run(snapshot, "--overwrite") == 0
 assert (snapshot / source.name).read_bytes() == source.read_bytes()
+assert not list(snapshot.parent.glob(".snapshot.bak-*"))
+assert not list(snapshot.parent.glob(".snapshot.staging-*"))
+
+# 复制中断必须保留旧快照：先写 staging、成功才换位（审查反馈 2026-12-02）
+source.write_bytes(b"# Interrupted update\n")
+with patch.object(export.shutil, "copy2", side_effect=OSError("copy failed")):
+    assert run(snapshot, "--overwrite") == 2
+assert (snapshot / source.name).read_bytes() == b"# Updated fixture\n"
+assert json.loads((snapshot / "manifest.json").read_text(encoding="utf-8"))["files"][0]["path"] == "01_fixture.md"
+assert not list(snapshot.parent.glob(".snapshot.staging-*"))
+
+# 换位失败必须自动恢复旧快照（审查反馈第 2 轮：删旧后再换位会丢旧档）
+source.write_bytes(b"# Swap failure update\n")
+real_replace = export.os.replace
+state = {"failed": False}
+
+def failing_replace(src, dst):
+    if dst == snapshot.resolve() and not state["failed"]:
+        state["failed"] = True
+        raise PermissionError("target locked")
+    return real_replace(src, dst)
+
+with patch.object(export.os, "replace", side_effect=failing_replace):
+    assert run(snapshot, "--overwrite") == 2
+assert (snapshot / source.name).read_bytes() == b"# Updated fixture\n"
+assert (snapshot / "manifest.json").is_file()
+assert not list(snapshot.parent.glob(".snapshot.bak-*"))
+assert not list(snapshot.parent.glob(".snapshot.staging-*"))
 PY
 then
   ok
 else
   bad "export protects non-snapshot directories" "$(cat "$TMP/export-overwrite.txt")"
+fi
+
+# 撞名安全：staging/备份随机命名，绝不清理既有目录（审查反馈第 3 轮：可删源项目）
+if python - "$ROOT/scripts" "$TMP" > "$TMP/export-collide.txt" 2>&1 <<'PY'
+import sys
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, sys.argv[1])
+import export
+
+base = Path(sys.argv[2]) / "export-collide"
+project = base / ".fresh.staging"   # 源项目名撞上旧版 staging 命名规则
+project.mkdir(parents=True)
+source = project / "01_fixture.md"
+source.write_bytes(b"# Source survives\n")
+outsider = base / ".fresh.bak-00000000"   # 预先存在的无关目录
+outsider.mkdir()
+keep = outsider / "keep.txt"
+keep.write_bytes(b"# Keep these notes\n")
+out = base / "fresh"
+real_rmtree = export.shutil.rmtree
+
+def safe_rmtree(path, ignore_errors=False):
+    # 只允许清理本次运行随机生成的备份名；其余一律拦截
+    assert path.name.startswith(".fresh.bak-") and path.name != ".fresh.bak-00000000", path
+    return real_rmtree(path, ignore_errors=True)
+
+with patch.object(export.shutil, "rmtree", side_effect=safe_rmtree):
+    assert export.main(["export.py", str(project), "--out", str(out)]) == 0
+    assert export.main(["export.py", str(project), "--out", str(out), "--overwrite"]) == 0
+assert source.read_bytes() == b"# Source survives\n"
+assert keep.read_bytes() == b"# Keep these notes\n"
+assert {p.name for p in base.glob(".fresh.bak-*")} == {".fresh.bak-00000000"}
+assert not list(base.glob(".fresh.staging-*"))
+PY
+then
+  ok
+else
+  bad "export staging collision safety" "$(cat "$TMP/export-collide.txt")"
 fi
 
 mkdir -p "$TMP/offline-project"
@@ -762,7 +947,7 @@ from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 from check import Project, gate_a17, gate_k12
 from vigen_md import iter_tables
-from pack import build_segment_packet
+from pack import build_segment_packet, _previous_ending_frame
 
 execution_template = Path(sys.argv[1]).parent / 'assets' / 'templates-execution.md'
 tables = list(iter_tables(execution_template.read_text(encoding='utf-8').splitlines()))
@@ -844,6 +1029,63 @@ assert len(soft) == 1 and not soft[0].blocking
 assert len(hard) == 1 and hard[0].blocking
 assert any('「它们」' in f.message for f in gate_k12(project(no, [], ['它们仍在桌面。']), True))
 assert not gate_k12(project(no, [], ['陈芸说：{它们是旧的。}']), True)
+
+# ENDING FRAME 分行写法（templates-04 格式）与同行写法都要带出描述（审查反馈 2026-12-02）
+split_doc04 = [
+    '## 段落1（0-5s，生成5s）', '```text', '0.0s–2.0s', '她把碗放回桌面。',
+    'ENDING FRAME', '碗底磕出一声，右手停在桌沿。', '```',
+    '## 段落2（5-10s，生成10s）', '```text', '0.0s–2.0s', '他转身。', '```',
+]
+assert '碗底磕出一声' in _previous_ending_frame(split_doc04, '段2', ['S2'])
+assert '右手停在桌沿' in _previous_ending_frame(split_doc04, '段2', ['S2'])
+inline_doc04 = [
+    '## 段落1（0-5s，生成5s）', '```text', 'ENDING FRAME 门已关上。', '```',
+    '## 段落2（5-10s，生成10s）', '```text', '0.0s–2.0s', '他转身。', '```',
+]
+assert '门已关上' in _previous_ending_frame(inline_doc04, '段2', ['S2'])
+
+# 正文引用「上一段 ENDING FRAME」不算标题；只认行首（审查反馈第 2 轮）
+mention_doc04 = [
+    '## 段落1（0-5s，生成5s）', '```text', 'ENDING FRAME', '门开着。', '```',
+    '## 段落2（5-10s，生成10s）', '```text',
+    'SCENE CONTEXT', '延续上一段 ENDING FRAME：门开着。',
+    'ENDING FRAME', '门完全合上。', '```',
+    '## 段落3（10-15s，生成15s）', '```text', '0.0s–2.0s', '她抬头。', '```',
+]
+assert '门完全合上' in _previous_ending_frame(mention_doc04, '段3', ['S3'])
+assert '门开着' not in _previous_ending_frame(mention_doc04, '段3', ['S3'])
+
+# 目标段未写入 04 时，按 01 段卡顺序定位上一段（审查反馈第 2 轮）
+missing_doc04 = mention_doc04[:12]
+assert '门完全合上' in _previous_ending_frame(missing_doc04, '段3', ['S3'], order=['段1', '段2', '段3'])
+assert '尚未写入 04' in _previous_ending_frame(missing_doc04, '段4', ['S4'], order=['段1', '段2', '段3', '段4'])
+
+# 紧邻上一段缺失时不回退到更早的尾帧（审查反馈第 3 轮）
+gap_doc04 = [
+    '## 段落1（0-5s，生成5s）', '```text', 'ENDING FRAME', '门开着。', '```',
+    '## 段落3（10-15s，生成15s）', '```text', '0.0s–2.0s', '她抬头。', '```',
+]
+gap_tail = _previous_ending_frame(gap_doc04, '段3', ['S3'], order=['段1', '段2', '段3'])
+assert '上一段 段2 尚未写入 04' in gap_tail, gap_tail
+assert '门开着' not in gap_tail
+
+# 仅按镜号且 01 段序无法唯一确定目标段：明确提示，不猜尾帧（审查反馈第 4 轮）
+ambiguous = _previous_ending_frame(gap_doc04, '', ['S3'], order=['段1', '段2', '段3'])
+assert '请补 --segment' in ambiguous, ambiguous
+assert '门开着' not in ambiguous
+
+# 仅按镜号打包时，01 段卡能唯一确定目标段就沿用段序逻辑
+p = Project(Path('.'))
+p._cache = {f'{i:02}': None for i in range(7)}
+p._cache['01'] = ['## 批次生产卡', '| 段号 | 镜号 | 生成时长 | 打斗判定 |',
+                  '| --- | --- | --- | --- |',
+                  '| 段1 | S1 | 8s | 否（无打斗） |', '| 段2 | S2 | 8s | 否（无打斗） |',
+                  '| 段3 | S3 | 8s | 否（无打斗） |']
+p._cache['02'] = anchors
+p._cache['04'] = gap_doc04
+shot_packet = build_segment_packet(p, '', 'S3', 'B')
+assert '上一段 段2 尚未写入 04' in shot_packet
+assert '门开着' not in shot_packet.split('## 5. 上一段结尾帧')[1].split('## 6.')[0]
 PY
 then
   ok

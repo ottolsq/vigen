@@ -207,10 +207,18 @@ export function main(argv = process.argv.slice(2)) {
   }
 
   let selected = null;
-  if (args.gate) {
+  if (args.gate !== null) {
+    if (!args.gate.trim()) {
+      console.log("门列表为空：--gate 需要至少一个门（如 --gate K1,K17）；空列表=未执行任何检查，不作为通过。");
+      return 2;
+    }
     const wanted = new Set(
       args.gate.split(",").map((s) => s.trim().toUpperCase()).filter(Boolean),
     );
+    if (wanted.size === 0) {
+      console.log("门列表为空：--gate 需要至少一个门（如 --gate K1,K17）；空列表=未执行任何检查，不作为通过。");
+      return 2;
+    }
     const bad = [...wanted].filter((gid) => !NODE_SUPPORTED.includes(gid) && !KNOWN_OPTIONAL.has(gid)).sort();
     if (bad.length) {
       console.log(`未知门：${bad.join(", ")}（Node 子集支持：${NODE_SUPPORTED.join(", ")}）`);
@@ -222,7 +230,11 @@ export function main(argv = process.argv.slice(2)) {
       return 2;
     }
     selected = wanted;
-  } else if (args.batch) {
+  } else if (args.batch !== null) {
+    if (!args.batch.trim()) {
+      console.log("批次为空：--batch 需要批次名（--batch-list 查看合法取值）");
+      return 2;
+    }
     const gates = batchMap[args.batch];
     if (!gates) {
       console.log(`未知批次：${args.batch}（合法取值：${Object.keys(batchMap).join(", ")}）`);
@@ -243,6 +255,10 @@ export function main(argv = process.argv.slice(2)) {
     const missing = [...wanted].filter((gid) => !IMPLEMENTED.has(gid)).sort();
     if (missing.length) {
       console.log(`check.mjs 未移植门：${missing.join(", ")}（请用 check.py 跑全量）`);
+      return 2;
+    }
+    if (wanted.size === 0) {
+      console.log(`批次 ${args.batch} 在 Node 子集中无可用门——未执行任何检查，不作为通过`);
       return 2;
     }
     selected = wanted;

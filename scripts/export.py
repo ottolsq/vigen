@@ -19,8 +19,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import sys
+import tempfile
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -30,6 +33,9 @@ SNAPSHOT_TOOL = "vigen export"
 
 # 项目根下按 01-06 契约命名的可交付文档
 DOC_PREFIXES = ("00_", "01_", "02_", "03_", "04_", "05_", "06_")
+# 轻量模式（V3.23）别名与变体：03/04 可命名 图片生成提示词.md / 视频生成提示词.md，
+# 视频生成提示词_9x16.md 等后缀是变体——交付快照必须一并打包
+LIGHT_PREFIXES = ("图片生成提示词", "视频生成提示词")
 # 每集目录（系列项目）里额外可交付的文档
 EPISODE_DOC_NAMES = ("剧本.md", "视觉设定.md", "分镜.md", "图片提示词.md",
                      "视频提示词.md", "剪辑单.md")
@@ -113,6 +119,8 @@ def collect(project: Path, episodes: Optional[List[str]], include_media: bool) -
             continue
         if name.startswith(DOC_PREFIXES) and entry.suffix.lower() == ".md":
             picked.append(entry.relative_to(project))
+        elif name.startswith(LIGHT_PREFIXES) and entry.suffix.lower() == ".md":
+            picked.append(entry.relative_to(project))
         elif name in EPISODE_DOC_NAMES:
             picked.append(entry.relative_to(project))
     return picked
@@ -163,36 +171,75 @@ def main(argv: List[str]) -> int:
         print("没有可导出的文件——项目未按 01-06 契约组织？")
         return 2
 
+    # 覆盖场景先写本次运行独占的临时目录、全部成功后再换位：
+    # 复制中断保留旧快照；换位失败自动恢复。staging/备份名随机生成，
+    # 只清理自己创建的路径，绝不删除既有目录（审查反馈第 3 轮：撞名会删源）。
+    staging = None
+    backup = None
     if replace_existing:
-        shutil.rmtree(out)
-    out.mkdir(parents=True, exist_ok=True)
+        staging = Path(tempfile.mkdtemp(prefix="." + out.name + ".staging-", dir=str(out.parent)))
+        target = staging
+    else:
+        out.mkdir(parents=True, exist_ok=True)
+        target = out
 
     entries: List[Dict[str, object]] = []
     checksums: List[Tuple[str, str]] = []
-    for rel in files:
-        src = project / rel
-        dst = out / rel
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, dst)
-        digest = sha256_of(dst)
-        entries.append({"path": rel.as_posix(), "sha256": digest, "size": dst.stat().st_size})
-        checksums.append((digest, rel.as_posix()))
+    try:
+        for rel in files:
+            src = project / rel
+            dst = target / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+            digest = sha256_of(dst)
+            entries.append({"path": rel.as_posix(), "sha256": digest, "size": dst.stat().st_size})
+            checksums.append((digest, rel.as_posix()))
 
-    manifest = {
-        "tool": SNAPSHOT_TOOL,
-        "exported_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "project": project.name,
-        "episodes": args.episode,
-        "media_included": not args.no_media,
-        "asserts_approval": False,
-        "note": "当前状态快照：不代表任何审查通过或创作者接受。",
-        "files": entries,
-    }
-    (out / "manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    (out / "checksums.sha256").write_text(
-        "".join("%s  %s\n" % (h, p) for h, p in sorted(checksums, key=lambda x: x[1])),
-        encoding="utf-8")
+        manifest = {
+            "tool": SNAPSHOT_TOOL,
+            "exported_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "project": project.name,
+            "episodes": args.episode,
+            "media_included": not args.no_media,
+            "asserts_approval": False,
+            "note": "当前状态快照：不代表任何审查通过或创作者接受。",
+            "files": entries,
+        }
+        (target / "manifest.json").write_text(
+            json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        (target / "checksums.sha256").write_text(
+            "".join("%s  %s\n" % (h, p) for h, p in sorted(checksums, key=lambda x: x[1])),
+            encoding="utf-8")
+    except (OSError, shutil.Error) as exc:
+        if replace_existing and staging.exists():
+            shutil.rmtree(staging, ignore_errors=True)
+        print("导出失败：%s（%s未受影响）" % (exc, "原有快照" if replace_existing else "输出目录可能不完整"))
+        return 2
+
+    if replace_existing:
+        # 旧快照先移到本次独占的备份、新快照换位成功后才清备份：换位失败可原样恢复。
+        while True:
+            backup = out.parent / ("." + out.name + ".bak-" + uuid.uuid4().hex[:8])
+            if not backup.exists():
+                break
+        try:
+            os.replace(out, backup)
+        except OSError as exc:
+            shutil.rmtree(staging, ignore_errors=True)
+            print("导出失败：%s（旧快照未动）" % exc)
+            return 2
+        try:
+            os.replace(staging, out)
+        except OSError as exc:
+            try:
+                os.replace(backup, out)
+            except OSError:
+                print("导出失败：%s；旧快照无法自动恢复，已保留在 %s，请手动移回" % (exc, backup))
+                return 2
+            shutil.rmtree(staging, ignore_errors=True)
+            print("导出失败：%s（旧快照已恢复原样）" % exc)
+            return 2
+        shutil.rmtree(backup, ignore_errors=True)
 
     print("已导出 %d 个文件 → %s" % (len(entries), out))
     print("清单：manifest.json / checksums.sha256（asserts_approval=false）")

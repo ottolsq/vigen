@@ -40,6 +40,10 @@ PROMPT_RULE_FILES = (
     SKILL_ROOT / "references" / "prompt-rules.md",
 )
 _ID_RE = re.compile(r"^((?:S|A)?)(\d+)([a-z]?)(?:v(\d+))?$")
+# 段内大写节名：ENDING FRAME 描述块的结束边界（下一节开头）
+_PACK_SECTION_RE = re.compile(
+    r"^(SCENE CONTEXT|ACTIVE REFERENCES|CONTINUITY RULE|FORMAT|CAMERA / EDITING|"
+    r"AUDIO|LIGHTING|NO|PERFORMANCE LOCK|FACE LOCK)\b")
 
 
 def _has_id(text: str, sid: str) -> bool:
@@ -261,25 +265,75 @@ def _extract_skeleton(which: str) -> str:
     return "（骨架 %s 未找到：prompt-video.md 与 prompt-rules.md 均无）" % which
 
 
-def _previous_ending_frame(doc04: List[str], segment: str, shots: List[str]) -> str:
-    """取本段之前一段的结尾帧；未定位到本段时不冒充。"""
+def _previous_ending_frame(doc04: List[str], segment: str, shots: List[str],
+                           order: Optional[List[str]] = None) -> str:
+    """取本段之前一段的结尾帧；未定位到本段时不冒充。
+
+    兼容两种写法：标题与描述同行（`ENDING FRAME {描述}`）或分行（模板
+    templates-04 的写法）。描述可能有多行，取到空行或下一个节名/围栏为止。
+    只认**行首**的 `ENDING FRAME` / `结尾帧` 标题——正文里引用「上一段
+    ENDING FRAME」的句子不算标题（审查反馈 2026-12-02 第 2 轮）。
+    本段尚未写入 04 时，用 01 段卡顺序（order）定位上一段。
+    """
     units = blocks(doc04, only_segments=True)
     if not units:
         units = [[(1, text)] for text in ["\n".join(doc04)]]
     texts = [block_text(b) for b in units]
-    idx = -1
-    for i, text in enumerate(texts):
-        heading = text.splitlines()[0] if text.splitlines() else ""
-        if (segment and _seg_match(heading, segment)) or any(_has_id(text, s) for s in shots):
-            idx = i
+    headings = [text.splitlines()[0] if text.splitlines() else "" for text in texts]
+
+    # 有 01 段卡时统一按段卡顺序找紧邻上一段：该段缺失就明确提示，
+    # 不回退到更早的尾帧（审查反馈第 3 轮）。
+    extract_from = -1
+    pos = -1
+    if order and segment:
+        for i, name in enumerate(order):
+            if _seg_match(name, segment):
+                pos = i
+                break
+    if pos >= 0:
+        if pos == 0:
+            return "（本段为首段，无上一段尾帧）"
+        prev = order[pos - 1]
+        for j, heading in enumerate(headings):
+            if _seg_match(heading, prev):
+                extract_from = j
+                break
+        if extract_from == -1:
+            return "（上一段 %s 尚未写入 04——尾帧待其定稿后回填）" % prev
+    elif order and not segment:
+        # 有 01 段卡但无法唯一确定目标段：不猜尾帧（审查反馈第 4 轮）
+        return "（未指定段号且 --shots 无法唯一确定目标段——请补 --segment 后再取上一段尾帧）"
+    else:
+        idx = -1
+        for i, heading in enumerate(headings):
+            if (segment and _seg_match(heading, segment)) or any(_has_id(texts[i], s) for s in shots):
+                idx = i
+                break
+        if idx == -1:
+            return "（未能定位本段在 04 中的位置——不取未来段尾帧，人工确认）"
+        if idx == 0:
+            return "（本段为首段，无上一段尾帧）"
+        extract_from = idx - 1
+    parts = []
+    grab = False
+    for ln in texts[extract_from].splitlines():
+        s = ln.strip()
+        if s.startswith("ENDING FRAME") or s.startswith("结尾帧"):
+            grab = True
+            remainder = s
+            for key in ("ENDING FRAME", "结尾帧"):
+                if s.startswith(key):
+                    remainder = s[len(key):].strip(" ：:—–—")
+                    break
+            if remainder:
+                parts.append(remainder)
+            continue
+        if not grab:
+            continue
+        if not s or s.startswith("```") or _PACK_SECTION_RE.match(s):
             break
-    if idx > 0:
-        lines = [ln.strip() for ln in texts[idx - 1].splitlines()
-                 if "结尾帧" in ln or "ENDING FRAME" in ln]
-        return lines[-1] if lines else "（上一段未写结尾帧——人工确认）"
-    if idx == 0:
-        return "（本段为首段，无上一段尾帧）"
-    return "（未能定位本段在 04 中的位置——不取未来段尾帧，人工确认）"
+        parts.append(s)
+    return " / ".join(parts) if parts else "（上一段未写结尾帧——人工确认）"
 
 
 def build_segment_packet(project: Project, segment: str, shots_spec: Optional[str], skeleton: str) -> str:
@@ -413,7 +467,14 @@ def build_segment_packet(project: Project, segment: str, shots_spec: Optional[st
         out.append("")
     doc04 = project.doc("04")
     if doc04 is not None:
-        ending = _previous_ending_frame(doc04, segment, shots)
+        order = [cell(r, "段号") for r in card_rows if cell(r, "段号")]
+        # 仅按镜号打包时，若 01 段卡能唯一确定目标段，沿用同一套段序逻辑
+        tail_segment = segment
+        if not tail_segment and cards:
+            segs = {cell(r, "段号") for r in cards if cell(r, "段号")}
+            if len(segs) == 1:
+                tail_segment = next(iter(segs))
+        ending = _previous_ending_frame(doc04, tail_segment, shots, order)
         out.append("## 5. 上一段结尾帧（ENDING FRAME）")
         out.append(ending)
         out.append("")

@@ -22,6 +22,7 @@ Windows 11 · Python 3.15 · Node 26 · Git Bash（`C:\Program Files\Git\bin\bas
 | Node 委托 | `check.mjs`（委托 / `VIGEN_NODE_NO_DELEGATE=1`） | 委托输出与 Python 一致；子集拒绝 A21 退出码 2 |
 | 拆卷完整性 | 逐行反向比对（bb587c7 原文件 vs 新卷拼回） | cinematography 0 缺失；prompt-rules 12、templates 38 条缺失逐条核实为有意改写 |
 | buildhelper 校验 | `check_docs.py -root . -stage release` | 补缺前 1 FAIL（缺 docs/plan.md）；补缺后 0 FAIL |
+| 外部审查复验（GPT） | 四轮共 12 项 FAIL 逐条复现→修复→回归 | 全修复；selftest 75→84 全过 |
 
 ### 已知缺陷
 
