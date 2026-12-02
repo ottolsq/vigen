@@ -131,6 +131,66 @@ else
   bad "A20 打斗诊断未同时报两条" "$(tail -5 "$TMP/a20bad.txt")"
 fi
 
+# ---------- 3b2. A21 可拍摄性（V3.26：心理/比喻/旁白 词表） ----------
+mkdir -p "$TMP/a21good" "$TMP/a21bad" "$TMP/a21soft"
+for d in a21good a21bad a21soft; do
+  cat > "$TMP/$d/01_方案与剧本.md" <<'EOF'
+# t
+## 整体方案
+| 项 | 值 |
+| --- | --- |
+| 节拍制 | off |
+EOF
+done
+cat > "$TMP/a21good/04_视频提示词.md" <<'EOF'
+# t
+## 段落1（0-5s，生成5s）
+```text
+0.0s–2.0s
+他把盖章页翻过去，只递出没签名的一面。
+2.0s–5.0s
+手在半空停 0.5 秒才落下。
+```
+EOF
+cat > "$TMP/a21bad/04_视频提示词.md" <<'EOF'
+# t
+## 段落1（0-5s，生成5s）
+```text
+0.0s–2.0s
+他心里一沉，仿佛整个世界都安静下来。
+2.0s–5.0s
+他意识到自己不该多说。
+```
+EOF
+cat > "$TMP/a21soft/04_视频提示词.md" <<'EOF'
+# t
+## 段落1（0-5s，生成5s）
+```text
+0.0s–2.0s
+门缝里透出一线光，仿佛有人在门外站了一会儿。
+2.0s–5.0s
+光移开了。
+```
+EOF
+if python "$ROOT/scripts/check.py" "$TMP/a21good" --gate A21 --partial > "$TMP/a21good.txt" 2>&1; then
+  ok
+else
+  bad "A21 可拍摄 fixture 应通过" "$(tail -3 "$TMP/a21good.txt")"
+fi
+if python "$ROOT/scripts/check.py" "$TMP/a21bad" --gate A21 --partial > "$TMP/a21bad.txt" 2>&1; then
+  bad "A21 小说化 fixture 应失败" "$(tail -3 "$TMP/a21bad.txt")"
+elif grep -q "心理/内省" "$TMP/a21bad.txt" && grep -q "整段重写" "$TMP/a21bad.txt"; then
+  ok
+else
+  bad "A21 未按整段重写报出" "$(tail -5 "$TMP/a21bad.txt")"
+fi
+if python "$ROOT/scripts/check.py" "$TMP/a21soft" --gate A21 --partial > "$TMP/a21soft.txt" 2>&1 \
+   && grep -q "建议：" "$TMP/a21soft.txt"; then
+  ok
+else
+  bad "A21 单个词应只提醒不拦" "$(tail -5 "$TMP/a21soft.txt")"
+fi
+
 # ---------- 3c. K5 冲击帧/黑白闪纳入闪白家族（V3.26-D） ----------
 mkdir -p "$TMP/k5bad" "$TMP/k5good"
 for d in k5bad k5good; do
@@ -709,6 +769,18 @@ tables = list(iter_tables(execution_template.read_text(encoding='utf-8').splitli
 for column in ('打斗判定', '正文对象'):
     _, headers, rows = next(table for table in tables if column in table[1])
     assert rows and all(len(cells) == len(headers) for _, cells in rows)
+
+# 可选能力台账 18 项防漂移：check.py 的 A17_LEDGER_NAMES 与 templates-execution 六节的表逐项一致
+from check import A17_LEDGER_NAMES
+tx = execution_template.read_text(encoding='utf-8').splitlines()
+tx_start = next(i for i, ln in enumerate(tx) if ln.startswith('## 六、可选能力台账'))
+tx_end = next((i for i in range(tx_start + 1, len(tx)) if tx[i].startswith('## ')), len(tx))
+cap_rows = [ln.split('|')[1].strip() for ln in tx[tx_start:tx_end]
+            if ln.startswith('| ') and '{' in ln]
+assert len(cap_rows) == 18 and len(A17_LEDGER_NAMES) == 18, (len(cap_rows), len(A17_LEDGER_NAMES))
+for name in A17_LEDGER_NAMES:
+    hit = [r for r in cap_rows if name in r]
+    assert len(hit) == 1, (name, hit)
 
 ledger = ['## 打斗交手账', '| 回合 | 发起 | 应对 | 结果改变 |',
           '| --- | --- | --- | --- |', '| R1 | a | b | c |']

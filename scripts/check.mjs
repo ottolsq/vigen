@@ -17,7 +17,7 @@ const NODE_SUPPORTED = [
   "K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9", "K10",
   "K11", "K12", "K13", "K14", "K15", "K16", "K17",
 ];
-const KNOWN_OPTIONAL = new Set(["A16", "A17", "A18", "A19", "A20", "K18"]);
+const KNOWN_OPTIONAL = new Set(["A16", "A17", "A18", "A19", "A20", "A21", "K18"]);
 const ALL_GATES = [...NODE_SUPPORTED];
 const IMPLEMENTED = new Set(ALL_GATES);
 const GATES = [

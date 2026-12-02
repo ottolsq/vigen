@@ -5,13 +5,15 @@
   1. SKILL 规则归属表 / Module Map 提到的 references/、assets/ 文件都存在；
   2. references/ 与 assets/ 下每个 .md 都在 SKILL 里被提到（孤儿文件）；
   3. 文档中 `--gate <ID>` 的门名在 check.py 注册表内（K18 作为 A20 旧名放行）；
-  4. 跨文件重复的二级/三级标题（疑似规则重复；警告，可用 --strict 升级为错误）。
+  4. 跨文件重复的二级/三级标题（疑似规则重复；警告，可用 --strict 升级为错误）；
+  5. 跨文件逐字重复句（正文级、忽略标点；警告，--strict 升级为错误——单一事实源）。
 只读；exit 0=通过（可有警告），1=有错误，2=用法错误。
 """
 from __future__ import annotations
 
 import re
 import sys
+from collections import defaultdict
 from pathlib import Path
 from typing import Dict, List, Tuple
 
@@ -31,6 +33,37 @@ HEADING_ALLOW = {
     "色彩基调",
     "风格圣经",
 }
+
+# 第 5 项：跨文件逐字重复句（正文级，忽略标点）
+_SENT_SPLIT_RE = re.compile(r"[。；！？!?]|\n")
+_PUNCT_STRIP_RE = re.compile(
+    r"[\s，。；：、\u201c\u201d\u2018\u2019\u0022\u0027（）()「」『』【】《》·,.:;!?…—–{}-]+")
+_CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+DUP_MIN_LEN = 20
+# 有意保留的「模板公式 ↔ 实例/公式」对照：逐字相同是设计，不是重复缺陷
+DUP_ALLOW = {
+    "本条必须从这个尾帧自然续上不能突然跳成陌生构图",
+    "画面需要文字时改为画面中载体上有确切文字",
+}
+
+
+def duplicate_sentences(texts: Dict[str, List[str]]) -> Dict[str, List[str]]:
+    """返回 归一化句 -> 位置列表（仅 ≥2 个文件的句子）。"""
+    index: Dict[str, List[str]] = defaultdict(list)
+    for rel, lines in texts.items():
+        for no, ln in enumerate(lines, start=1):
+            s = ln.strip()
+            if not s or s.startswith(("#", ">", "```", "~")):
+                continue
+            if s.startswith("|") and re.match(r"^\|[-\s|]+\|?$", s):
+                continue
+            for piece in _SENT_SPLIT_RE.split(s):
+                p = re.sub(r"\s+", "", piece).strip(" 　·，,:：、")
+                n = _PUNCT_STRIP_RE.sub("", p)
+                if len(n) >= DUP_MIN_LEN and _CJK_RE.search(p):
+                    index[n].append("%s:%d" % (rel, no))
+    return {n: locs for n, locs in index.items()
+            if len({loc.split(":")[0] for loc in locs}) >= 2 and n not in DUP_ALLOW}
 
 
 def registry_gates() -> Tuple[set, set]:
@@ -112,6 +145,17 @@ def main(argv: List[str]) -> int:
     for title, locations in sorted(titles.items()):
         if len(locations) > 1:
             warnings.append("重复标题「%s」：%s" % (title, "、".join(locations)))
+
+    # 5. 跨文件逐字重复句（疑似规则多份拷贝；警告，--strict 升级为错误）
+    texts = {}
+    for dirname in RUNTIME_DIRS:
+        for path in sorted((ROOT / dirname).glob("*.md")):
+            if path.name in skip:
+                continue
+            texts["%s/%s" % (dirname, path.name)] = read_lines(path)
+    texts["SKILL.md"] = read_lines(SKILL)
+    for unit, locations in sorted(duplicate_sentences(texts).items()):
+        warnings.append("重复句「%s…」：%s" % (unit[:24], "、".join(locations)))
 
     for w in warnings:
         print("警告：" + w)

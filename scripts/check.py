@@ -13,14 +13,14 @@ enforce 的条款（与 vigen_md 解析层配套）：
   K3  锚定逐字（色号全量 + 角色锚定短语，无 REF 绑定时）
                           → A1（色号、角色锚定；风格圣经/03/场景道具锚定见台账 V3.1 延后）
   K4  稳定镜号（唯一性/引用解析/作废行）→ SKILL 稳定镜号规则
-  K5  强调手段（慢镜配额/峰值标注可解析）→ B3 / cinematography「峰值与强调手段」
+  K5  强调手段（慢镜配额/峰值标注可解析）→ B3 / cinematography-rhythm「峰值与强调手段」
   K6  运镜条件门（剧情特征→族 + CT1 动机格式 + 固定须 R7）→ A12
   K7  环境动态层 + 固定机位微振来源 → B13
-  K8  骨架槽位（11 节精确匹配 + 骨架 B 理由）→ prompt-rules 第二节（「槽位单值」见台账 V3.1 延后）
+  K8  骨架槽位（11 节精确匹配 + 骨架 B 理由）→ prompt-video 第二节（「槽位单值」见台账 V3.1 延后）
   K9  情节点覆盖（双向）  → 硬规则7
   K10 PLAN/REF 闭环（禁模糊占位；REF 须在 03 登记）→ E2 / CT5（挂图清单一致性见台账 V3.1 延后）
   K11 设定间算术冲突（段内时长合计 vs 标题生成；平均镜长 vs 模型原生下限）→ 各设定单看合法的组合矛盾
-  K12 指代与部位（人物禁代词/部位带主人与左右）→ prompt-rules「指代与部位纪律」/ A13
+  K12 指代与部位（人物禁代词/部位带主人与左右）→ prompt-video「指代与部位纪律」/ A13
   K13 节拍认领（每拍恰好一镜/双向一致/顺序/有台词镜不得 —）→ A14
   K14 钩子位置与时长预算（前3拍/末拍/±15%≥2.5s）→ A15
   K15 短剧立项单一致性（必填字段/档位集数/单元划分/付费墙落位）→ short-drama-market
@@ -42,6 +42,9 @@ enforce 的条款（与 vigen_md 解析层配套）：
   A20 动作链诊断（opt-in，V3.23 原名 K18）：时间块连续（At/时间范围两种格式）+
       动作锁顺序（宽松前缀）+ 道具状态账；V3.26 打斗段另警告抽象频率写法与
       中景以上 90° 侧面正拍；改写措辞允许人工确认后忽略
+  A21 可拍摄性（opt-in）：04 正文的心理/内省、文学比喻、旁白宿命、抽象氛围、
+      评价性成语；同段 ≥3 个不同词判为小说化正文（整段重写）。规则全文
+      prompt-video 0.14；词表只收高置信标记，宁可漏报不误拦
 
 用法（CT6）：
     python check.py <项目目录> [--partial] [--gate K5[,K6]] [--video-variant 9x16]
@@ -678,7 +681,7 @@ def gate_k8(project: Project, partial: bool) -> List[Finding]:
             if sec not in texts:
                 findings.append(Finding(
                     "K8", DOC_FILES["04"], start,
-                    "骨架A缺节：%s（须单独成行——prompt-rules 骨架槽位清单）" % sec))
+                    "骨架A缺节：%s（须单独成行——prompt-video 骨架槽位清单）" % sec))
     segments = blocks(lines, only_segments=True)
     single_heads = {segment[0][0] for segment in segments if re.match(r"^##\s*镜头", segment[0][1])}
     if not starts and not segments and unclosed is None:
@@ -1865,6 +1868,90 @@ def gate_k17(project: Project, partial: bool) -> List[Finding]:
     return findings
 
 
+# ------------------------------------------------------------------ A21 可拍摄性（opt-in 审计）
+# 词表是「地板」不是「天花板」：只收高置信的文学化标记，宁可漏报也不误拦。
+# 实测校准：全库 04 夹具 0 命中；「只见」因白名单句「画面只见…」被剔除。
+A21_GROUPS: List[Tuple[str, Tuple[str, ...]]] = [
+    ("心理/内省", (
+        "心里", "心中", "内心", "心底", "心头", "脑海", "思绪", "念头", "心情",
+        "潜意识", "意识到", "明白过来", "心想", "暗想", "回忆起", "感到", "感觉到")),
+    ("文学比喻", (
+        "仿佛", "宛如", "犹如", "好似", "宛若", "如同", "像是")),
+    ("旁白/宿命", (
+        "殊不知", "不禁", "此时此刻", "命运", "灵魂", "宿命", "注定")),
+    ("抽象氛围", (
+        "气氛", "弥漫", "笼罩", "涌上", "袭来", "充斥着", "五味杂陈", "难以言说")),
+    ("评价性成语", (
+        "若有所思", "意味深长", "表情复杂", "眼神复杂", "百感交集")),
+]
+A21_THRESHOLD = 3  # 同一段内 ≥3 个不同词 = 正文已被文学化叙述占领，按整段问题处理
+
+
+def _a21_body_lines(block: List[Tuple[int, str]]) -> List[Tuple[int, str]]:
+    """段内提示词正文（保留文件绝对行号；跳过【负面提示词】节）。"""
+    out: List[Tuple[int, str]] = []
+    cur: List[Tuple[int, str]] = []
+    inside = False
+    has_fence = any(t.strip().startswith("```") for _no, t in block)
+    for no, text in block:
+        if text.strip().startswith("```"):
+            if inside and cur:
+                out.extend(_drop_negative_section(cur))
+                cur = []
+            inside = not inside
+            continue
+        if inside:
+            cur.append((no, text))
+    if inside and cur:
+        out.extend(_drop_negative_section(cur))
+    if has_fence and out:
+        return out
+    return _drop_negative_section([
+        (no, text) for no, text in block
+        if not text.strip().startswith((">", "#", "|"))])
+
+
+def gate_a21(project: Project, partial: bool) -> List[Finding]:
+    """A21 可拍摄性（opt-in）：04 正文里的心理描写 / 文学比喻 / 旁白口吻。
+
+    判据是「摄影机拍不拍得到」：`心里一沉`、`仿佛`、`殊不知` 没有对应画面，
+    模型只能自行脑补——这是提示词写成小说、生成结果跑偏的主要来源。
+    规则全文在 prompt-video 0.14；本门只是它的机械地板。
+    """
+    findings: List[Finding] = []
+    lines = project.doc("04")
+    if lines is None:
+        return findings
+    units = blocks(lines, only_segments=True)
+    if not units:  # 骨架 B 单镜项目没有「段落」标题，按整篇当一段查
+        units = [[(no, text) for no, text in enumerate(lines, start=1)]]
+    for block in units:
+        hits: List[Tuple[int, str, str]] = []
+        for no, text in _a21_body_lines(block):
+            stripped = strip_dialogue_content(text)
+            for label, words in A21_GROUPS:
+                for word in words:
+                    if word in stripped:
+                        hits.append((no, label, word))
+        distinct = {word for _no, _label, word in hits}
+        if not distinct:
+            continue
+        blocking = len(distinct) >= A21_THRESHOLD
+        prefix = "" if blocking else "建议："  # 1-2 个词只提醒，不拦
+        for no, label, word in hits[:4]:
+            findings.append(Finding(
+                "A21", DOC_FILES["04"], no,
+                prefix + "正文出现%s词「%s」——改写成摄影机拍得到的动作/物件/声音"
+                "（可拍摄三问见 prompt-video 0.14）" % (label, word),
+                blocking=blocking))
+        if blocking:
+            findings.append(Finding(
+                "A21", DOC_FILES["04"], block[0][0],
+                "本段命中 %d 个文学化词，按小说化正文处理——整段重写成可见动作链，"
+                "不做逐词替换" % len(distinct)))
+    return findings
+
+
 # ------------------------------------------------------------------ A16 先锁后写（opt-in 审计）
 def _style_bible(project: Project) -> str:
     parts = []
@@ -2245,6 +2332,14 @@ def _a17_segment_contract(project: Project, segments: list, cards: dict) -> List
     return findings
 
 
+# 可选能力台账 18 项（唯一源：assets/templates-execution.md 六节的表；
+# selftest.sh 逐项比对两份，改任何一份必须同步另一份——见 AGENTS.md 改门纪律）
+A17_LEDGER_NAMES = ("运镜库", "转场库", "场景镜头序列", "FACS", "身体姿态",
+                    "情绪反向", "打斗七段", "近景对招", "防守三态", "空气反馈",
+                    "武学招式库", "导演风格", "VFX", "方向锚", "群像参考",
+                    "负面清单", "短剧市场", "内容合规")
+
+
 def gate_a17(project: Project, partial: bool) -> List[Finding]:
     """A17 执行契约留痕（opt-in）：只查留痕完整性，不查内容质量。
 
@@ -2462,10 +2557,7 @@ def gate_a17(project: Project, partial: bool) -> List[Finding]:
                     "剪辑端 5 种：叠化/淡入淡出/闪黑/缩放/划像）：%s" % value[:24]))
 
     # P0-4 可选能力台账：每项 使用/不适用/待定 + 证据（V3.21 / V3.22 扩项 / V3.26 扩项）
-    ledger_names = ("运镜库", "转场库", "场景镜头序列", "FACS", "身体姿态",
-                    "情绪反向", "打斗七段", "近景对招", "防守三态", "空气反馈",
-                    "武学招式库", "导演风格", "VFX", "方向锚", "群像参考",
-                    "负面清单", "短剧市场", "内容合规")
+    ledger_names = A17_LEDGER_NAMES
     ledger_found = False
     for head_no, header, body in iter_tables(doc):
         cap_i = _header_index(header, "能力")
@@ -2723,7 +2815,7 @@ def gate_a18(project: Project, partial: bool) -> List[Finding]:
             findings.append(Finding(
                 "A18", DOC_FILES["03"], block[0][0],
                 "图片提示词正文 %d 汉字（>260）：约束过密可能压制 GPT-image 想象力；"
-                "按 prompt-rules 0.12 先删无关装饰→再删重复维度→最后才动风格/光线锚" % cjk))
+                "按 prompt-images 0.12 先删无关装饰→再删重复维度→最后才动风格/光线锚" % cjk))
         constraints = len(_CONSTRAINT_WORD_RE.findall(text))
         if constraints > 10:
             findings.append(Finding(
@@ -3156,7 +3248,7 @@ def gate_a20(project: Project, partial: bool) -> List[Finding]:
 
 OPTIONAL_GATES: List[Tuple[str, GateFn]] = [
     ("A16", gate_a16), ("A17", gate_a17), ("A18", gate_a18), ("A19", gate_a19),
-    ("A20", gate_a20),
+    ("A20", gate_a20), ("A21", gate_a21),
 ]
 
 
@@ -3211,7 +3303,7 @@ def main(argv: List[str]) -> int:
               % (MINIMUM_PYTHON[0], MINIMUM_PYTHON[1], sys.version_info[0], sys.version_info[1]))
         return 2
 
-    ap = argparse.ArgumentParser(description="vigen 项目文件机械校验（K1-K17 + A16-A20 opt-in）")
+    ap = argparse.ArgumentParser(description="vigen 项目文件机械校验（K1-K17 + A16-A21 opt-in）")
     ap.add_argument("project_dir", nargs="?", help="项目目录（含 01-06 Markdown）")
     ap.add_argument("--partial", action="store_true",
                     help="只核对已有文档；缺文档的门静默跳过（全量要求 01-05 齐备）")
