@@ -188,7 +188,7 @@ GATE0 问卷+对齐 → 阶段1a 剧本创作 ─GATE1.5 剧本定稿─→ 阶�
 ### 读取纪律（违反=浪费）
 
 - 每阶段只读 Module Map 列出的对应文件；扩展知识**命中 knowledge-index 场景才打开对应文件**——未命中的扩展文件一个都不许读（不是"扫一眼"，是不打开）
-- README.md / create.md / research-notes.md / tests/ / _archive-suspended-claims.md 属开发与归档文档，**运行时永不读取**
+- README.md / docs/history/archive/（create.md、research-notes.md——开发日志与资料台账）/ tests/ / _archive-suspended-claims.md 属开发与归档文档，**运行时永不读取**
 - 同一 references 文件一次会话内只读一遍；需要引用时从已产出的项目文件引（02 锚定表就是规则的项目化实例），不回读 references
 - **项目文件不受此限（V3.16）**：01/02/05 在每批生产前必须重读当前段与冻结字段（见执行契约）——项目文件是事实源，不是参考资料；凭记忆引用冻结字段 = 遗漏与漂移的源头
 

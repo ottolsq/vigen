@@ -19,7 +19,7 @@ node scripts\check.mjs <project_dir> --partial
 
 - 不要把同一条规则写进第二个文件：单一事实源，重复即缺陷（V2.8 起强制）
 - 不要在未跑 `selftest.sh` 的情况下改 `scripts/check*.py`、`scripts/check*.mjs` 或 `batch-gates.json`
-- 不要提交 `tests/`、`docs/superpowers/`、`study/`、`.claude/`、`.superpowers/`
+- 不要提交 `tests/`、`docs/history/superpowers/`、`study/`、`.claude/`、`.superpowers/`
 - 不要在本 skill 里调用生成 API 或执行剪辑
 - 不要在 Windows 上用 `WindowsApps\bash.exe` 跑 `selftest.sh`：那是 WSL 入口，不可用
 

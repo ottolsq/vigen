@@ -220,8 +220,9 @@ No manual invocation is needed after installation — intents such as "make me a
 
 ## Development documents
 
-- [create.md](create.md) — requirements, design, and iteration log
-- [research-notes.md](research-notes.md) — historical research notes (conclusions handled as suspended claims; archive only)
+- [docs/history/archive/create.md](docs/history/archive/create.md) — requirements, design, and iteration log (archived)
+- [docs/history/archive/research-notes.md](docs/history/archive/research-notes.md) — historical research notes (conclusions handled as suspended claims; archive only)
+- [docs/history/01-v326.md](docs/history/01-v326.md) — phase record: V3.26 performance & quality
 - [references/execution-pitfalls.md](references/execution-pitfalls.md) — execution-side pitfalls
 
 ## Continuous learning

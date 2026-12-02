@@ -220,8 +220,9 @@ cp -r references assets scripts ~/.claude/skills/vigen/
 
 ## 开发过程文档
 
-- [create.md](create.md) — 需求文档 + 设计方案 + 迭代记录
-- [research-notes.md](research-notes.md) — 历史调研笔记（结论已按"停用主张"处理，仅存档）
+- [docs/history/archive/create.md](docs/history/archive/create.md) — 需求文档 + 设计方案 + 迭代记录（已归档）
+- [docs/history/archive/research-notes.md](docs/history/archive/research-notes.md) — 历史调研笔记（结论已按"停用主张"处理，仅存档）
+- [docs/history/01-v326.md](docs/history/01-v326.md) — 阶段记录：V3.26 性能与质量
 - [references/execution-pitfalls.md](references/execution-pitfalls.md) — 执行端操作坑清单
 
 ## 持续学习机制
