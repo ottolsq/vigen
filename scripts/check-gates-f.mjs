@@ -45,6 +45,36 @@ function promptLines(lines) {
     .filter(([, ln]) => !/^\s*[>#|]/.test(ln)));
 }
 
+const IR_TOP_FIELDS = "subject_definitions|summary|detailed_description|integrated_multimodal_description|overall_soundscape|non_diegetic_music|retention_analysis";
+// 边界按"各自关心的字段族"带后缀：K17 只认声音字段族（…_note: 同族备注必须截断）；
+// 其他已知字段只按完整名（summary_note: 是正文标签，不截断——审查反馈）
+const IR_FIELD_RE = new RegExp(
+  `^\\s*(?:overall_soundscape[a-z_]*|${IR_TOP_FIELDS.replace("overall_soundscape|", "")})\\s*[:：]`);
+
+function irSoundscapeTail(text) {
+  // IR 块 overall_soundscape 字段的末尾内容；非 IR 块返回 null。
+  // 字段名按完整名匹配（`…_note:` 等同前缀不算），可带缩进；字段止于下一个
+  // 顶层字段或 [Shot] 行，带时间标记的声音续行（[00:02.000] …）属于本字段。
+  const lines = text.split("\n");
+  const body = [];
+  let inside = false;
+  for (const ln of lines) {
+    const s = ln.trim();
+    if (s === "overall_soundscape" || /^overall_soundscape\s*[:：]/.test(s)) {
+      inside = true;
+      const rest = s.replace(/^overall_soundscape\s*[:：]?\s*/, "");
+      if (rest) body.push(rest);
+      continue;
+    }
+    if (inside) {
+      if (IR_FIELD_RE.test(s) || s.startsWith("[Shot")) break;
+      if (s) body.push(s);
+    }
+  }
+  if (!inside) return null;
+  return body.join(" ");
+}
+
 export function gateK17(project) {
   const findings = [];
   for (const key of ["04", "03"]) {
@@ -74,13 +104,19 @@ export function gateK17(project) {
           "无台词段缺「无台词/无旁白/无人声」首行声明（V3.16）",
         ));
       }
-      if (/AUDIO|声音/.test(text)
-        && !text.includes("没有第二种声音")
-        && !text.includes("没有任何持续声底")) {
-        findings.push(finding(
-          "K17", DOC_FILES["04"], block[0][0],
-          "声音节缺正向收尾「没有第二种声音，也没有任何持续声底」（V3.16）",
-        ));
+      const hasIrSound = /^\s*overall_soundscape\s*[:：]/m.test(text);
+      if (hasIrSound || /AUDIO|声音/.test(text)) {
+        const tail = irSoundscapeTail(text);
+        const full = "没有第二种声音，也没有任何持续声底";
+        const ok = hasIrSound
+          ? (tail !== null && tail.replace(/[。. \t]+$/, "").endsWith(full))
+          : (text.includes("没有第二种声音") && text.includes("没有任何持续声底"));
+        if (!ok) {
+          findings.push(finding(
+            "K17", DOC_FILES["04"], block[0][0],
+            "声音节缺正向收尾「没有第二种声音，也没有任何持续声底」（V3.16——两个半句缺一不可，且须是声音字段的结尾）",
+          ));
+        }
       }
     }
   }

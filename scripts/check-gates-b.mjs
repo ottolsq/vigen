@@ -93,11 +93,49 @@ export function gateK8(project) {
   const findings = [];
   const [promptBlocks, unclosed] = codeBlocks(lines);
   if (unclosed !== null) findings.push(finding("K8", DOC_FILES["04"], unclosed, "提示词代码围栏未闭合"));
+  // H3 官方 Context-IR：需「镜头正文字段 + 字段内至少一个带正文的 [Shot k] 行」才视为
+  // 骨架正文存在（V3.26；审查反馈——字段外的 [Shot] 行、空正文都不算）
+  const K8_IR_SECTIONS = new Set(["integrated_multimodal_description"]);
+  const IR_TOP_FIELDS = "subject_definitions|summary|detailed_description|integrated_multimodal_description|overall_soundscape|non_diegetic_music|retention_analysis";
+  const IR_FIELD_RE = new RegExp(`^\\s*(?:${IR_TOP_FIELDS})\\s*[:：]`);
+  // 边界按"各自关心的字段族"带后缀：K8 只认镜头字段族（…_note: 同族备注必须截断）；
+  // 其他已知字段只按完整名（summary_note: 是正文标签，不截断——审查反馈）
+  const IR_FIELD_BOUNDARY_RE = new RegExp(
+    `^\\s*(?:integrated_multimodal_description[a-z_]*|${IR_TOP_FIELDS.replace("integrated_multimodal_description|", "")})\\s*[:：]`);
+  // 完整时间码边界：毫秒后不能再是数字（00:00.0000 的「0」不是正文——审查反馈）
+  const IR_SHOT_HEAD = /^\[Shot\s*\d+\]\s*At\s*\d{2}:\d{2}\.\d{3}(?!\d)/;
+
+  function irShotBodyInField(lines) {
+    let inside = false;
+    for (const ln of lines) {
+      const s = ln.trim();
+      if (s === "integrated_multimodal_description"
+        || /^integrated_multimodal_description\s*[:：]/.test(s)) {
+        inside = true;
+        continue;
+      }
+      if (inside) {
+        const m = IR_SHOT_HEAD.exec(s);
+        if (m) {
+          const rest = s.slice(m[0].length).replace(/^[ ,.。:：—–-]+/, "");
+          if (rest) return true;
+          continue;
+        }
+        if (IR_FIELD_BOUNDARY_RE.test(s)) inside = false;
+      }
+    }
+    return false;
+  }
+
   const starts = [];
   for (const [start, block] of promptBlocks) {
     const texts = new Set(block.map((t) => t.trim()));
-    if (!SKELETON_A_SECTIONS.some((sec) => texts.has(sec))) continue;
+    const isIR = [...K8_IR_SECTIONS].some((sec) =>
+      [...texts].some((t) => t === sec || new RegExp(`^${sec}\\s*[:：]`).test(t)))
+      && irShotBodyInField(block);
+    if (!SKELETON_A_SECTIONS.some((sec) => texts.has(sec)) && !isIR) continue;
     starts.push(start);
+    if (!SKELETON_A_SECTIONS.some((sec) => texts.has(sec))) continue;  // IR 变体不查 11 节
     for (const sec of SKELETON_A_SECTIONS) {
       if (!texts.has(sec)) {
         findings.push(finding(

@@ -23,6 +23,7 @@ Windows 11 · Python 3.15 · Node 26 · Git Bash（`C:\Program Files\Git\bin\bas
 | 拆卷完整性 | 逐行反向比对（bb587c7 原文件 vs 新卷拼回） | cinematography 0 缺失；prompt-rules 12、templates 38 条缺失逐条核实为有意改写 |
 | buildhelper 校验 | `check_docs.py -root . -stage release` | 补缺前 1 FAIL（缺 docs/plan.md）；补缺后 0 FAIL |
 | 外部审查复验（GPT） | 四轮共 12 项 FAIL 逐条复现→修复→回归 | 全修复；selftest 75→84 全过 |
+| H3 官方 Context-IR | K1/K8/K17/A21 对 IR 结构化格式（含 `<d>` 台词）双端回归 | selftest 84→90 全过 |
 
 ### 已知缺陷
 

@@ -119,15 +119,12 @@ GATE0 在 01 对齐记录指定一条路线：模型及版本、供应商/入口
 - **H3-Base**：吃 Context-IR 的结构化输出，产 768p 音视频（本地可部署：SGLang/vLLM/diffusers/ComfyUI；BF16；CFG 蒸馏权重）
 - **H3-Regenerate-2K**：768p + 原始上下文回灌重生成 2K；API：`/video-generation-v2-regeneration`
 
-**由此得出的提示词形态规则（关键——决定用哪套骨架）**：
+**由此得出的提示词形态规则（关键——V3.26：H3 一律官方 Context-IR）**：
 
-| 生成路径 | 提示词形态 |
-| --- | --- |
-| 官方平台 API / 海螺 App / Hub（**含 Context-IR**） | **自然语言即可**——Context-IR 负责转结构化。用本 skill **骨架 A**（风格1 多镜头公式，中文自然语言） |
-| 直连 H3-Base（本地部署 / 无 Context-IR 的网关） | **必须自己充当 Context-IR，写结构化中间表示**：`integrated_multimodal_description: [Shot N] … / overall_soundscape: … / non_diegetic_music: …`；Ref2VA 另加 `subject_definitions / summary / retention_analysis / detailed_description`；标签 `<Picture N>` `<Video N>` `<Audio N>` `<Subject N>` `(S1)` `<d>[语言] 台词</d>`；台词逐字保留不翻译（`<d>` 是 tokenizer 特殊 token） |
+H3 项目**无论入口**（官方平台 API / 海螺 App / Hub / 网关 / 本地直连）都按官方结构化中间表示写：`integrated_multimodal_description: [Shot N] … / overall_soundscape: … / non_diegetic_music: N/A`；Ref2VA 另加 `subject_definitions / summary / retention_analysis / detailed_description`；标签 `<Picture N>` `<Video N>` `<Audio N>` `<Subject N>` `(S1)` `<d>[语言] 台词</d>`；台词逐字保留不翻译（`<d>` 是 tokenizer 特殊 token）。格式决策唯一源见 prompt-video「生成路径判定」（填空模板指针也在那里）。入口实测不接受结构化写法时按实测口径登记调整（能力实测优先），不为此回退自然语言。
 
 > **多帧对齐（跨环境切镜必做，需实测）**：若供应商支持 `<Picture k>` 时间对齐，按 prompt-rules「H3 多帧对齐配方」把每段切点帧钉到秒；[用户实测] H3 段内跨环境切镜缺对应情境图时画面质感骤降，供应商不支持多帧对齐则拆段（每段一个环境）。默认不假定支持，先按供应商实测（能力实测优先）。
-> 官方 README 的三个可复现案例（T2VA 10s / I2VA 8s / Ref2VA 5s）给出了 H3-Context-IR 的输出全文，就是结构化形态的权威样例——走直连路径时按那些样例的字段与写法组织。旧档案中被停用的 H3 结构化语法描述因此**部分恢复为 [官方文档] 级**（见 _archive-suspended-claims.md 第五节）；仍停用的是那些无官方出处的"癖好/效果"类主张（太短是失败模式/15s 漂移/音频收敛晚等）。
+> 官方 README 的三个可复现案例（T2VA 10s / I2VA 8s / Ref2VA 5s）给出了 H3-Context-IR 的输出全文，就是结构化形态的权威样例——写 H3 提示词时按那些样例的字段与写法组织。旧档案中被停用的 H3 结构化语法描述因此**部分恢复为 [官方文档] 级**（见 _archive-suspended-claims.md 第五节）；仍停用的是那些无官方出处的"癖好/效果"类主张（太短是失败模式/15s 漂移/音频收敛晚等）。
 > 官方 I2VA 样例的写法特征（可借鉴进骨架 A）：单段落内用 `[Shot 1]…[Shot 2] At 00:04.500, the camera cuts to…` 表达段内切镜；`overall_soundscape` 按时间顺序写声音演变（"begins with… soon drowned out by… then cuts abruptly back to…"）；`non_diegetic_music` 写乐器/速度/动态而非"悲伤的音乐"。
 
 **安全护栏 `[官方文档]`**：提交的文本/图片/视频与增强后的提示词都会被自动审核，涉嫌违法/色情/侵权第三方权利的内容可能被拦截；官方声明存在误判（false positive/negative）可能。
@@ -185,7 +182,7 @@ GATE0 在 01 对齐记录指定一条路线：模型及版本、供应商/入口
 
 ## 已知差异备忘（[待验证]——实测后回填裁决）
 
-- **H3 提示词语言**：本 skill 骨架 A 用中文自然语言（走平台含 Context-IR 路径，实测可用）；有资料称 H3 官方默认英文、中文不稳——直连 H3-Base 路径下如中文效果差，改英文重写语法层（事实层不动，见 prompt-rules 头部契约）
+- **H3 提示词语言**：H3 一律官方 Context-IR 结构化格式（V3.26），中文台词在 `<d>` 内逐字保留。有资料称 H3 官方默认英文、中文不稳——实测画面质量差时，把叙述性正文改英文重写语法层（事实层不动，见 prompt-rules 头部契约），`<d>` 台词原文不动
 - **H3 角色名**：有资料称 H3/Seedance 官方规范要求视频正文用通用身份（"男人/女人"）禁角色姓名（姓名只出现在台词原文里）；本 skill 锚定短语=名字+外貌打包，暂维持现状——H3 项目实测人物混淆时，把正文姓名替换为通用身份+外貌短语 A/B 对比。**统一 A/B 协议见 `docs/plans/2026-11-03-name-ab-design.md`；结果出来前不改 A13/K12。**
 
 ## 供应商差异备忘（同模型不同 provider——实测确认后登记）

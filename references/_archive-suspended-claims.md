@@ -87,7 +87,7 @@
 
 | 原停用主张 | 恢复后的准确定位 |
 | --- | --- |
-| ~~结构化语法体系（integrated_multimodal_description / overall_soundscape / non_diegetic_music；Ref2VA 的 subject_definitions / summary / retention_analysis / detailed_description）~~ | **恢复为 [官方文档]**，但限定条件：这是 **Context-IR 输出给 H3-Base 的结构化中间表示**。走官方平台 API/海螺 App（含 Context-IR）→ 写自然语言即可（骨架 A）；**直连 H3-Base（本地部署/无 IR 的网关）→ 必须自己写这套结构化表示**。官方原文："Context-IR 对最终输出质量至关重要，强烈建议纳入生成流程或自建上下文处理系统" |
+| ~~结构化语法体系（integrated_multimodal_description / overall_soundscape / non_diegetic_music；Ref2VA 的 subject_definitions / summary / retention_analysis / detailed_description）~~ | **恢复为 [官方文档]**，但限定条件：这是 **Context-IR 输出给 H3-Base 的结构化中间表示**。官方原文："Context-IR 对最终输出质量至关重要，强烈建议纳入生成流程或自建上下文处理系统"。**（2026-12 V3.26 更新：H3 一律按官方结构化格式写，原「平台/App 写自然语言骨架 A」分支已废止——路由判定唯一源见 prompt-video「生成路径判定」。）** |
 | ~~`<Picture N>` / `<Subject N>` / `(S1)` / `<d>[语言] 台词</d>` 标签体系~~ | **恢复为 [官方文档]**（README 的 I2VA 与 Ref2VA 官方样例中逐字出现）；`<d>` 确为 tokenizer 特殊 token（官方 H3-Encoder 节明写"We add several special tokens, such as `<d>`"） |
 | ~~[Shot N] 切镜 + At MM:SS.mmm 镜内时间点~~ | **恢复为 [官方文档]**（官方 T2VA 样例：`[Shot 2] At 00:04.500, the camera cuts to a close-up…`） |
 | ~~多媒体参考上限（图 ≤9 / 视频 ≤3 段每段 2-15s 总 ≤15s / 音频 ≤3 段 / 总数 ≤12）~~ | **恢复为 [官方文档]**（Ref2VA 检查点规格表逐字确认，与用户口述一致） |

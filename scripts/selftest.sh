@@ -886,7 +886,7 @@ for runtime in python node; do
 done
 
 # ---------- K1/K17：Seedance 原生台词、旧引号与静默段 ----------
-dialogue_fixtures=(native changed quoted metadata metadata-changed single-quoted single-quoted-changed silent)
+dialogue_fixtures=(native changed quoted metadata metadata-changed single-quoted single-quoted-changed silent h3ir h3ir-changed)
 for fixture in "${dialogue_fixtures[@]}"; do
   mkdir -p "$TMP/dialogue-$fixture"
   cat > "$TMP/dialogue-$fixture/01_方案与剧本.md" <<'EOF'
@@ -908,6 +908,8 @@ EOF
     single-quoted) line="周姐（中文，平声）说:'空袋搁这儿就行。'" ;;
     single-quoted-changed) line="周姐说{空袋搁这儿就行。} 随后，周姐（中文，平声）说:'空袋拿回去吧。'" ;;
     silent) line='用 {{ref 1}} 锁定木柜；{道具}留在原位；转写模板示例说{{ref 2}}。周姐（中文，平声）：{{ref 3}}。构图（近景）：{道具}。' ;;
+    h3ir) line='<Subject 1> (S1) speaks softly, <d>[Chinese] 空袋搁这儿就行。</d> 随后 <Subject 1> (S1) adds, <d>[Chinese] 她刚才说：「搁这儿」。</d>' ;;
+    h3ir-changed) line='<Subject 1> (S1) speaks softly, <d>[Chinese] 空袋拿回去吧。</d>' ;;
   esac
   cat > "$TMP/dialogue-$fixture/04_视频提示词.md" <<EOF
 # 视频提示词
@@ -929,7 +931,7 @@ for runtime in python node; do
     if [ "$fixture" = silent ]; then gates=K17; fi
     "${checker[@]}" "$TMP/dialogue-$fixture" --gate "$gates" --partial > "$TMP/dialogue.txt" 2>&1
     rc=$?
-    if { [[ "$fixture" =~ ^(native|quoted|metadata|single-quoted)$ ]] && [ "$rc" -eq 0 ] && ! grep -q '\[K[0-9]' "$TMP/dialogue.txt"; } ||
+    if { [[ "$fixture" =~ ^(native|quoted|metadata|single-quoted|h3ir)$ ]] && [ "$rc" -eq 0 ] && ! grep -q '\[K[0-9]' "$TMP/dialogue.txt"; } ||
        { [[ "$fixture" == *changed ]] && [ "$rc" -eq 1 ] && grep -q '\[K1\].*台词与01定稿不一致.*空袋拿回去吧' "$TMP/dialogue.txt" && ! grep -q '\[K17\]' "$TMP/dialogue.txt"; } ||
        { [ "$fixture" = silent ] && [ "$rc" -eq 1 ] && grep -q '\[K17\].*无台词段缺' "$TMP/dialogue.txt"; }; then
       ok
@@ -938,6 +940,384 @@ for runtime in python node; do
     fi
   done
 done
+
+# ---------- H3 官方 Context-IR：K1/K8/K17/A21 接受结构化格式（V3.26 H3 一律官方格式） ----------
+mkdir -p "$TMP/h3ir"
+cat > "$TMP/h3ir/01_方案与剧本.md" <<'EOF'
+# 剧本
+## 人物表
+- 周姐：值班员
+
+## 分场剧本
+周姐：仿佛没这回事。
+EOF
+cat > "$TMP/h3ir/04_视频提示词.md" <<'EOF'
+# 视频提示词
+## 段落1（0-5s，生成5s）
+```text
+subject_definitions:
+- <Picture 1> (from Shot 1)：首帧图——锁定开镜构图。
+
+summary: ref2va 任务——图生视频，本段 5s。
+
+integrated_multimodal_description:
+[Shot 1] At 00:00.000, the camera cuts to <Picture 1>: 中近景，固定机位。周姐把空袋搁在台上；身后帘子在风里轻晃，光柱里尘埃漂浮；固定机位保持机体微振。
+<Subject 1> (S1) speaks softly, <d>[Chinese] 仿佛没这回事。</d>
+
+overall_soundscape: 只留纸袋摩擦声。没有第二种声音，也没有任何持续声底。
+non_diegetic_music: N/A
+retention_analysis:
+- <Picture 1>：fully_preserved
+```
+EOF
+python "$ROOT/scripts/check.py" "$TMP/h3ir" --gate K1,K7,K8,K17,A21 --partial > "$TMP/h3ir.txt" 2>&1
+rc=$?
+if [ "$rc" -eq 0 ] && ! grep -q '\[K[0-9]' "$TMP/h3ir.txt" && ! grep -q '\[A21\]' "$TMP/h3ir.txt"; then
+  ok
+else
+  bad "H3 Context-IR 应通过 K1/K7/K8/K17/A21 (exit $rc)" "$(cat "$TMP/h3ir.txt")"
+fi
+VIGEN_NODE_NO_DELEGATE=1 node "$ROOT/scripts/check.mjs" "$TMP/h3ir" --gate K1,K7,K8,K17 --partial > "$TMP/h3ir-node.txt" 2>&1
+rc=$?
+if [ "$rc" -eq 0 ] && ! grep -q '\[K[0-9]' "$TMP/h3ir-node.txt"; then
+  ok
+else
+  bad "Node H3 Context-IR 应通过 K1/K7/K8/K17 (exit $rc)" "$(cat "$TMP/h3ir-node.txt")"
+fi
+
+# H3-IR 负例：空 summary 不算骨架正文；overall_soundscape 缺收尾必拦（审查反馈）
+mkdir -p "$TMP/h3ir-empty" "$TMP/h3ir-nosound" "$TMP/h3ir-emptyshot" "$TMP/h3ir-halfsound" \
+         "$TMP/h3ir-shotinsound" "$TMP/h3ir-nocolon" "$TMP/h3ir-taildial" "$TMP/h3ir-tailextra" \
+         "$TMP/h3ir-notefield" "$TMP/h3ir-4digits" "$TMP/h3ir-indent" "$TMP/h3ir-timeline" \
+         "$TMP/h3ir-spacecolon" "$TMP/h3ir-k7sound" "$TMP/h3ir-k7indent" "$TMP/h3ir-cameralabel" \
+         "$TMP/h3ir-notefield2" "$TMP/h3ir-spacefield" "$TMP/h3ir-k7sumlabel"
+for d in h3ir-empty h3ir-nosound h3ir-emptyshot h3ir-halfsound h3ir-shotinsound h3ir-nocolon \
+         h3ir-taildial h3ir-tailextra h3ir-notefield h3ir-4digits h3ir-indent h3ir-timeline \
+         h3ir-spacecolon h3ir-k7sound h3ir-k7indent h3ir-cameralabel h3ir-notefield2 h3ir-spacefield \
+         h3ir-k7sumlabel; do
+  cp "$TMP/h3ir/01_方案与剧本.md" "$TMP/$d/01_方案与剧本.md"
+done
+cat > "$TMP/h3ir-empty/04_视频提示词.md" <<'EOF'
+# 视频提示词
+## 段落1（0-5s，生成5s）
+```text
+summary:
+```
+EOF
+cat > "$TMP/h3ir-nosound/04_视频提示词.md" <<'EOF'
+# 视频提示词
+## 段落1（0-5s，生成5s）
+```text
+integrated_multimodal_description:
+[Shot 1] At 00:00.000, the camera cuts to <Picture 1>: 中近景，固定机位，身后帘子在风里轻晃；固定机位保持机体微振。
+
+overall_soundscape: 只留纸袋摩擦声。
+non_diegetic_music: N/A
+```
+EOF
+# 镜头行首没有正文：不能凭 [Shot 行] 冒充骨架正文（审查反馈）
+cat > "$TMP/h3ir-emptyshot/04_视频提示词.md" <<'EOF'
+# 视频提示词
+## 段落1（0-5s，生成5s）
+```text
+integrated_multimodal_description:
+[Shot 1] At 00:00.000
+```
+EOF
+# 声音收尾只有半句：两个半句缺一不可（审查反馈）
+cat > "$TMP/h3ir-halfsound/04_视频提示词.md" <<'EOF'
+# 视频提示词
+## 段落1（0-5s，生成5s）
+```text
+integrated_multimodal_description:
+[Shot 1] At 00:00.000, the camera cuts to <Picture 1>: 中近景，固定机位，身后帘子在风里轻晃；固定机位保持机体微振。
+
+overall_soundscape: 只留纸袋摩擦声。没有第二种声音。
+non_diegetic_music: N/A
+```
+EOF
+# [Shot] 行写在声音字段里：不能冒充镜头正文（审查反馈）
+cat > "$TMP/h3ir-shotinsound/04_视频提示词.md" <<'EOF'
+# 视频提示词
+## 段落1（0-5s，生成5s）
+```text
+integrated_multimodal_description:
+overall_soundscape: 只留纸袋摩擦声。没有第二种声音，也没有任何持续声底。
+[Shot 1] At 00:00.000: 纸袋摩擦声。
+```
+EOF
+# 官方样例的无冒号写法：时间码后直接接描述也是合法正文（审查反馈）
+cat > "$TMP/h3ir-nocolon/04_视频提示词.md" <<'EOF'
+# 视频提示词
+## 段落1（0-5s，生成5s）
+```text
+integrated_multimodal_description:
+[Shot 1] At 00:00.000, the camera cuts to the wide shot as the curtain sways.
+overall_soundscape: 只留纸袋摩擦声。没有第二种声音，也没有任何持续声底。
+non_diegetic_music: N/A
+```
+EOF
+# 收尾句藏在台词里：不能替声音字段通过（审查反馈）
+cat > "$TMP/h3ir-taildial/04_视频提示词.md" <<'EOF'
+# 视频提示词
+## 段落1（0-5s，生成5s）
+```text
+integrated_multimodal_description:
+[Shot 1] At 00:00.000, the camera cuts to <Picture 1>: 中近景，固定机位，身后帘子在风里轻晃；固定机位保持机体微振。
+<Subject 1> (S1) speaks softly, <d>[Chinese] 没有第二种声音，也没有任何持续声底。</d>
+
+overall_soundscape: 纸袋摩擦声，随后钟声响起。
+non_diegetic_music: N/A
+```
+EOF
+# 收尾句之后再追加声源：必须是声音字段的结尾（审查反馈）
+cat > "$TMP/h3ir-tailextra/04_视频提示词.md" <<'EOF'
+# 视频提示词
+## 段落1（0-5s，生成5s）
+```text
+integrated_multimodal_description:
+[Shot 1] At 00:00.000, the camera cuts to <Picture 1>: 中近景，固定机位，身后帘子在风里轻晃；固定机位保持机体微振。
+
+overall_soundscape: 只留纸袋摩擦声。没有第二种声音，也没有任何持续声底。随后钟声响起。
+non_diegetic_music: N/A
+```
+EOF
+# 同前缀的备注字段不算镜头正文字段（审查反馈）
+cat > "$TMP/h3ir-notefield/04_视频提示词.md" <<'EOF'
+# 视频提示词
+## 段落1（0-5s，生成5s）
+```text
+integrated_multimodal_description:
+overall_soundscape: 只留纸袋摩擦声。没有第二种声音，也没有任何持续声底。
+integrated_multimodal_description_note:
+[Shot 1] At 00:00.000: 纸袋摩擦声。
+```
+EOF
+# 四位小数时间码：多出的「0」不是正文（审查反馈）
+cat > "$TMP/h3ir-4digits/04_视频提示词.md" <<'EOF'
+# 视频提示词
+## 段落1（0-5s，生成5s）
+```text
+integrated_multimodal_description:
+[Shot 1] At 00:00.0000
+```
+EOF
+# 缩进的 overall_soundscape 字段：双端必须一致地拦截（审查反馈）
+cat > "$TMP/h3ir-indent/04_视频提示词.md" <<'EOF'
+# 视频提示词
+## 段落1（0-5s，生成5s）
+```text
+integrated_multimodal_description:
+[Shot 1] At 00:00.000, the camera cuts to <Picture 1>: 中近景，固定机位，身后帘子在风里轻晃；固定机位保持机体微振。
+<Subject 1> (S1) speaks softly, <d>[Chinese] 没有第二种声音，也没有任何持续声底。</d>
+
+  overall_soundscape: 纸袋摩擦声，随后钟声响起。
+non_diegetic_music: N/A
+```
+EOF
+# 带时间标记的声音续行属于声音字段：收尾句后追加声源仍要拦（审查反馈）
+cat > "$TMP/h3ir-timeline/04_视频提示词.md" <<'EOF'
+# 视频提示词
+## 段落1（0-5s，生成5s）
+```text
+integrated_multimodal_description:
+[Shot 1] At 00:00.000, the camera cuts to <Picture 1>: 中近景，固定机位，身后帘子在风里轻晃；固定机位保持机体微振。
+
+overall_soundscape: 只留纸袋摩擦声。没有第二种声音，也没有任何持续声底。
+[00:02.000] 钟声响起。
+non_diegetic_music: N/A
+```
+EOF
+# 字段名与冒号之间有空格的写法：双端必须一致地拦截（审查反馈）
+cat > "$TMP/h3ir-spacecolon/04_视频提示词.md" <<'EOF'
+# 视频提示词
+## 段落1（0-5s，生成5s）
+```text
+integrated_multimodal_description:
+[Shot 1] At 00:00.000, the camera cuts to <Picture 1>: 中近景，固定机位，身后帘子在风里轻晃；固定机位保持机体微振。
+<Subject 1> (S1) speaks softly, <d>[Chinese] 没有第二种声音，也没有任何持续声底。</d>
+
+overall_soundscape : 纸袋摩擦声。
+non_diegetic_music: N/A
+```
+EOF
+# 声音字段里的「风吹」不是画面环境动态：K7 只看镜头正文（审查反馈）
+cat > "$TMP/h3ir-k7sound/04_视频提示词.md" <<'EOF'
+# 视频提示词
+## 段落1（0-5s，生成5s）
+```text
+integrated_multimodal_description:
+[Shot 1] At 00:00.000, the camera cuts to <Picture 1>: 她在固定机位内抬手。
+
+overall_soundscape: 只听风吹声。
+non_diegetic_music: N/A
+```
+EOF
+# 缩进的声音字段同样不算画面动态：K7 双端一致（审查反馈）
+cat > "$TMP/h3ir-k7indent/04_视频提示词.md" <<'EOF'
+# 视频提示词
+## 段落1（0-5s，生成5s）
+```text
+integrated_multimodal_description:
+[Shot 1] At 00:00.000, the camera cuts to <Picture 1>: 她在固定机位内抬手。
+
+  overall_soundscape: 只听风吹声。没有第二种声音，也没有任何持续声底。
+non_diegetic_music: N/A
+```
+EOF
+# 镜头正文续行的标签（camera:）不算 IR 顶层字段：环境动态应计入 K7（审查反馈）
+cat > "$TMP/h3ir-cameralabel/04_视频提示词.md" <<'EOF'
+# 视频提示词
+## 段落1（0-5s，生成5s）
+```text
+integrated_multimodal_description:
+[Shot 1] At 00:00.000, the camera cuts to <Picture 1>: 她在固定机位内抬手。
+  camera: 风吹动窗帘，机体微振。
+
+overall_soundscape: 只听风吹声。没有第二种声音，也没有任何持续声底。
+non_diegetic_music: N/A
+```
+EOF
+# 同前缀正文标签（summary_note:）也不截断镜头：K7 双端一致放行（审查反馈）
+cat > "$TMP/h3ir-k7sumlabel/04_视频提示词.md" <<'EOF'
+# 视频提示词
+## 段落1（0-5s，生成5s）
+```text
+integrated_multimodal_description:
+[Shot 1] At 00:00.000, the camera cuts to <Picture 1>: 她在固定机位内抬手。
+  summary_note: 风吹动窗帘，机体微振。
+
+overall_soundscape: 只听风吹声。没有第二种声音，也没有任何持续声底。
+non_diegetic_music: N/A
+```
+EOF
+# 备注字段紧接空镜头字段：备注里的 [Shot] 行不算正式字段正文（审查反馈）
+cat > "$TMP/h3ir-notefield2/04_视频提示词.md" <<'EOF'
+# 视频提示词
+## 段落1（0-5s，生成5s）
+```text
+integrated_multimodal_description:
+integrated_multimodal_description_note:
+[Shot 1] At 00:00.000, 她抬手。
+```
+EOF
+# 字段名与冒号之间有空格：入口识别与正文扫描必须一致放行（审查反馈）
+cat > "$TMP/h3ir-spacefield/04_视频提示词.md" <<'EOF'
+# 视频提示词
+## 段落1（0-5s，生成5s）
+```text
+integrated_multimodal_description :
+[Shot 1] At 00:00.000, the camera cuts to <Picture 1>: 她在固定机位内抬手，风吹动窗帘，机体微振。
+
+overall_soundscape: 只听风吹声。没有第二种声音，也没有任何持续声底。
+non_diegetic_music: N/A
+```
+EOF
+python "$ROOT/scripts/check.py" "$TMP/h3ir-empty" --gate K8 --partial > "$TMP/h3ir-empty.txt" 2>&1
+rc=$?
+if [ "$rc" -eq 1 ] && grep -q '无可核验' "$TMP/h3ir-empty.txt"; then
+  ok
+else
+  bad "空 summary: 的 H3 段应被 K8 拦下 (exit $rc)" "$(cat "$TMP/h3ir-empty.txt")"
+fi
+python "$ROOT/scripts/check.py" "$TMP/h3ir-nosound" --gate K17 --partial > "$TMP/h3ir-nosound.txt" 2>&1
+rc=$?
+if [ "$rc" -eq 1 ] && grep -q '正向收尾' "$TMP/h3ir-nosound.txt"; then
+  ok
+else
+  bad "overall_soundscape 缺收尾应被 K17 拦下 (exit $rc)" "$(cat "$TMP/h3ir-nosound.txt")"
+fi
+VIGEN_NODE_NO_DELEGATE=1 node "$ROOT/scripts/check.mjs" "$TMP/h3ir-empty" --gate K8 --partial > "$TMP/h3ir-empty-node.txt" 2>&1
+rc=$?
+if [ "$rc" -eq 1 ] && grep -q '无可核验' "$TMP/h3ir-empty-node.txt"; then
+  ok
+else
+  bad "Node 空 summary: 的 H3 段应被 K8 拦下 (exit $rc)" "$(cat "$TMP/h3ir-empty-node.txt")"
+fi
+VIGEN_NODE_NO_DELEGATE=1 node "$ROOT/scripts/check.mjs" "$TMP/h3ir-nosound" --gate K17 --partial > "$TMP/h3ir-nosound-node.txt" 2>&1
+rc=$?
+if [ "$rc" -eq 1 ] && grep -q '正向收尾' "$TMP/h3ir-nosound-node.txt"; then
+  ok
+else
+  bad "Node overall_soundscape 缺收尾应被 K17 拦下 (exit $rc)" "$(cat "$TMP/h3ir-nosound-node.txt")"
+fi
+for probe in emptyshot:K8:无可核验 halfsound:K17:正向收尾 shotinsound:K8:无可核验 taildial:K17:正向收尾 tailextra:K17:正向收尾 notefield:K8:无可核验 4digits:K8:无可核验 indent:K17:正向收尾 timeline:K17:正向收尾 spacecolon:K17:正向收尾 k7sound:K7:无环境动态 k7indent:K7:无环境动态 notefield2:K8:无可核验; do
+  name="${probe%%:*}"; rest="${probe#*:}"; gate="${rest%%:*}"; word="${rest#*:}"
+  python "$ROOT/scripts/check.py" "$TMP/h3ir-$name" --gate "$gate" --partial > "$TMP/h3ir-$name.txt" 2>&1
+  rc=$?
+  if [ "$rc" -eq 1 ] && grep -q "$word" "$TMP/h3ir-$name.txt"; then
+    ok
+  else
+    bad "h3ir-$name 应被 $gate 拦下 (exit $rc)" "$(cat "$TMP/h3ir-$name.txt")"
+  fi
+  VIGEN_NODE_NO_DELEGATE=1 node "$ROOT/scripts/check.mjs" "$TMP/h3ir-$name" --gate "$gate" --partial > "$TMP/h3ir-$name-node.txt" 2>&1
+  rc=$?
+  if [ "$rc" -eq 1 ] && grep -q "$word" "$TMP/h3ir-$name-node.txt"; then
+    ok
+  else
+    bad "Node h3ir-$name 应被 $gate 拦下 (exit $rc)" "$(cat "$TMP/h3ir-$name-node.txt")"
+  fi
+done
+# 官方无冒号写法必须放行（双端）
+python "$ROOT/scripts/check.py" "$TMP/h3ir-nocolon" --gate K8 --partial > "$TMP/h3ir-nocolon.txt" 2>&1
+rc=$?
+if [ "$rc" -eq 0 ]; then
+  ok
+else
+  bad "官方无冒号镜头写法应通过 K8 (exit $rc)" "$(cat "$TMP/h3ir-nocolon.txt")"
+fi
+VIGEN_NODE_NO_DELEGATE=1 node "$ROOT/scripts/check.mjs" "$TMP/h3ir-nocolon" --gate K8 --partial > "$TMP/h3ir-nocolon-node.txt" 2>&1
+rc=$?
+if [ "$rc" -eq 0 ]; then
+  ok
+else
+  bad "Node 官方无冒号镜头写法应通过 K8 (exit $rc)" "$(cat "$TMP/h3ir-nocolon-node.txt")"
+fi
+# 镜头正文续行标签（camera:）应保留在镜头块内：K7 双端放行（审查反馈）
+python "$ROOT/scripts/check.py" "$TMP/h3ir-cameralabel" --gate K7 --partial > "$TMP/h3ir-cameralabel.txt" 2>&1
+rc=$?
+if [ "$rc" -eq 0 ]; then
+  ok
+else
+  bad "镜头正文续行标签应通过 K7 (exit $rc)" "$(cat "$TMP/h3ir-cameralabel.txt")"
+fi
+VIGEN_NODE_NO_DELEGATE=1 node "$ROOT/scripts/check.mjs" "$TMP/h3ir-cameralabel" --gate K7 --partial > "$TMP/h3ir-cameralabel-node.txt" 2>&1
+rc=$?
+if [ "$rc" -eq 0 ]; then
+  ok
+else
+  bad "Node 镜头正文续行标签应通过 K7 (exit $rc)" "$(cat "$TMP/h3ir-cameralabel-node.txt")"
+fi
+# 同前缀正文标签（summary_note:）双端一致：不截断镜头（审查反馈）
+python "$ROOT/scripts/check.py" "$TMP/h3ir-k7sumlabel" --gate K7 --partial > "$TMP/h3ir-k7sumlabel.txt" 2>&1
+rc=$?
+if [ "$rc" -eq 0 ]; then
+  ok
+else
+  bad "同前缀正文标签应通过 K7 (exit $rc)" "$(cat "$TMP/h3ir-k7sumlabel.txt")"
+fi
+VIGEN_NODE_NO_DELEGATE=1 node "$ROOT/scripts/check.mjs" "$TMP/h3ir-k7sumlabel" --gate K7 --partial > "$TMP/h3ir-k7sumlabel-node.txt" 2>&1
+rc=$?
+if [ "$rc" -eq 0 ]; then
+  ok
+else
+  bad "Node 同前缀正文标签应通过 K7 (exit $rc)" "$(cat "$TMP/h3ir-k7sumlabel-node.txt")"
+fi
+# 字段名与冒号间空格：入口识别与正文扫描一致（审查反馈）
+python "$ROOT/scripts/check.py" "$TMP/h3ir-spacefield" --gate K8 --partial > "$TMP/h3ir-spacefield.txt" 2>&1
+rc=$?
+if [ "$rc" -eq 0 ]; then
+  ok
+else
+  bad "冒号前空格的镜头字段应通过 K8 (exit $rc)" "$(cat "$TMP/h3ir-spacefield.txt")"
+fi
+VIGEN_NODE_NO_DELEGATE=1 node "$ROOT/scripts/check.mjs" "$TMP/h3ir-spacefield" --gate K8 --partial > "$TMP/h3ir-spacefield-node.txt" 2>&1
+rc=$?
+if [ "$rc" -eq 0 ]; then
+  ok
+else
+  bad "Node 冒号前空格的镜头字段应通过 K8 (exit $rc)" "$(cat "$TMP/h3ir-spacefield-node.txt")"
+fi
 
 # 04 production contract, using real gates on minimal fixtures.
 if python -B - "$ROOT/scripts" > "$TMP/segment-contract.txt" 2>&1 <<'PY'

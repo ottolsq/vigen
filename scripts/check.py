@@ -663,6 +663,57 @@ def _code_blocks(lines: List[str]) -> Tuple[List[Tuple[int, List[str]]], Optiona
     return out, start if cur is not None else None
 
 
+# H3 官方 Context-IR：需「镜头正文字段 + 字段内至少一个带正文的 [Shot k] 行」才视为
+# 骨架正文存在——空 summary:、空字段、只有 [Shot k] 行首没有正文、[Shot] 行写在
+# 声音字段里，都不算（V3.26 H3 一律官方格式；审查反馈）
+K8_IR_SECTIONS = frozenset(("integrated_multimodal_description",))
+# IR 顶层字段只认官方已知字段名——镜头正文续行的标签（camera: 等）不算边界（审查反馈）
+_IR_TOP_FIELDS = (
+    "subject_definitions", "summary", "detailed_description",
+    "integrated_multimodal_description", "overall_soundscape",
+    "non_diegetic_music", "retention_analysis",
+)
+_IR_FIELD_RE = re.compile(r"^\s*(?:" + "|".join(_IR_TOP_FIELDS) + r")\s*[:：]")
+# 字段边界按"各自关心的字段族"带后缀：K8 只认镜头字段族（…_note: 是同族备注，
+# 必须截断）；其他已知字段只按完整名（summary_note: 是正文标签，不截断——审查反馈）
+_IR_FIELD_BOUNDARY_RE_K8 = re.compile(
+    r"^\s*(?:integrated_multimodal_description[a-z_]*|"
+    + "|".join(f for f in _IR_TOP_FIELDS if f != "integrated_multimodal_description")
+    + r")\s*[:：]")
+_IR_FIELD_BOUNDARY_RE_K17 = re.compile(
+    r"^\s*(?:overall_soundscape[a-z_]*|"
+    + "|".join(f for f in _IR_TOP_FIELDS if f != "overall_soundscape")
+    + r")\s*[:：]")
+# 完整时间码边界：毫秒后不能再是数字（00:00.0000 的「0」不是正文——审查反馈）
+_IR_SHOT_HEAD_RE = re.compile(r"^\[Shot\s*\d+\]\s*At\s*\d{2}:\d{2}\.\d{3}(?!\d)")
+
+
+def _ir_shot_body_in_field(lines: List[str]) -> bool:
+    """integrated_multimodal_description 字段内是否有带正文的 [Shot k] 行。
+
+    字段名按完整名匹配（`…_note:` 等同前缀不算）；正文 = 时间戳之后的非空剩余，
+    官方样例「At 00:04.500, the camera cuts to…」没有冒号也是合法正文。
+    字段外（如声音字段里）的 [Shot] 行不算。
+    """
+    inside = False
+    for ln in lines:
+        s = ln.strip()
+        if s == "integrated_multimodal_description" \
+                or re.match(r"^integrated_multimodal_description\s*[:：]", s):
+            inside = True
+            continue
+        if inside:
+            m = _IR_SHOT_HEAD_RE.match(s)
+            if m:
+                rest = s[m.end():].strip(" ,.。:：—–-")
+                if rest:
+                    return True
+                continue
+            if _IR_FIELD_BOUNDARY_RE_K8.match(s):
+                inside = False
+    return False
+
+
 def gate_k8(project: Project, partial: bool) -> List[Finding]:
     lines = project.doc("04")
     if lines is None:
@@ -674,9 +725,16 @@ def gate_k8(project: Project, partial: bool) -> List[Finding]:
     starts: List[int] = []
     for start, block in prompt_blocks:
         texts = {t.strip() for t in block}
-        if texts.isdisjoint(SKELETON_A_SECTIONS):
+        is_ir = any(
+            any(t == sec or re.match(r"^%s\s*[:：]" % sec, t) for t in texts)
+            for sec in K8_IR_SECTIONS
+        ) and _ir_shot_body_in_field(block)
+        if texts.isdisjoint(SKELETON_A_SECTIONS) and not is_ir:
             continue
         starts.append(start)
+        if texts.isdisjoint(SKELETON_A_SECTIONS):
+            # H3 官方 Context-IR 变体：结构由官方字段承载，不查 11 节
+            continue
         for sec in SKELETON_A_SECTIONS:
             if sec not in texts:
                 findings.append(Finding(
@@ -1827,6 +1885,34 @@ def _prompt_body_lines(lines: Optional[List[str]]) -> List[Tuple[int, str]]:
             if not ln.strip().startswith((">", "#", "|"))]
 
 
+def _ir_soundscape_tail(prompt_text: str) -> Optional[str]:
+    """IR 块 overall_soundscape 字段的末尾内容；非 IR 块返回 None。
+
+    行内写法（overall_soundscape: xxx）与分行写法都支持；字段名按完整名匹配
+    （`…_note:` 等同前缀不算），可带缩进；字段止于下一个顶层字段或 [Shot] 行，
+    **带时间标记的声音续行（[00:02.000] …）属于本字段**（审查反馈）。
+    台词 <d> 里的收尾句不属于本字段。
+    """
+    if not re.search(r"(?m)^\s*overall_soundscape\s*[:：]", prompt_text):
+        return None
+    body: List[str] = []
+    inside = False
+    for ln in prompt_text.splitlines():
+        s = ln.strip()
+        if s == "overall_soundscape" or re.match(r"^overall_soundscape\s*[:：]", s):
+            inside = True
+            rest = re.sub(r"^overall_soundscape\s*[:：]?\s*", "", s)
+            if rest:
+                body.append(rest)
+            continue
+        if inside:
+            if _IR_FIELD_BOUNDARY_RE_K17.match(s) or s.startswith("[Shot"):
+                break
+            if s:
+                body.append(s)
+    return " ".join(body)
+
+
 def gate_k17(project: Project, partial: bool) -> List[Finding]:
     """K17 提示词卫生（V3.17，默认门）。
 
@@ -1858,13 +1944,21 @@ def gate_k17(project: Project, partial: bool) -> List[Finding]:
                 findings.append(Finding(
                     "K17", DOC_FILES["04"], block[0][0],
                     "无台词段缺「无台词/无旁白/无人声」首行声明（V3.16）"))
-            if re.search(r"AUDIO|声音", prompt_text):
-                if ("没有第二种声音" not in prompt_text
-                        and "没有任何持续声底" not in prompt_text):
+            has_ir_sound = bool(re.search(r"(?m)^\s*overall_soundscape\s*[:：]", prompt_text))
+            if has_ir_sound or re.search(r"AUDIO|声音", prompt_text):
+                tail = _ir_soundscape_tail(prompt_text)
+                if has_ir_sound:
+                    # 声音字段存在就必须按字段末尾核验，不回退全文搜索
+                    ok = tail is not None and tail.rstrip("。. \t").endswith(
+                        "没有第二种声音，也没有任何持续声底")
+                else:
+                    ok = ("没有第二种声音" in prompt_text
+                          and "没有任何持续声底" in prompt_text)
+                if not ok:
                     findings.append(Finding(
                         "K17", DOC_FILES["04"], block[0][0],
                         "声音节缺正向收尾「没有第二种声音，也没有任何持续声底」"
-                        "（V3.16）"))
+                        "（V3.16——两个半句缺一不可，且须是声音字段的结尾）"))
     return findings
 
 

@@ -217,6 +217,13 @@ export function tableRows(lines, required, aliases = {}) {
 
 const SEGMENT_HEAD = /^##\s*(段落|段\d|段\s|镜头\s*(?:S|A)?\d+(?:v\d+)?[a-z]?)/;
 const TIME_RANGE = /^\s*\d+(?:\.\d+)?\s*s?\s*[–\-—~～至]\s*\d+(?:\.\d+)?\s*s?\s*[｜|]/;
+// H3 官方 Context-IR 的镜头首行：[Shot 1] At 00:00.000, the camera cuts to…（V3.26 H3 一律官方格式）
+const IR_SHOT = /^\s*\[Shot\s*\d+\]\s*At\s*\d{2}:\d{2}\.\d{3}/i;
+// IR 顶层字段只认官方已知字段名（允许缩进）——镜头块的结束边界：
+// 声音字段的「风吹」不是画面动态；镜头正文续行的标签（camera: / summary_note: 等）
+// 不算边界——K7 只按完整字段名截断（审查反馈，与 K8/K17 的"本字段族带后缀"规则不同）
+const IR_TOP_FIELDS = "subject_definitions|summary|detailed_description|integrated_multimodal_description|overall_soundscape|non_diegetic_music|retention_analysis";
+const IR_FIELD = new RegExp(`^\\s*(?:${IR_TOP_FIELDS})\\s*[:：]`);
 const TIME_RANGE_NUM = /^\s*(\d+(?:\.\d+)?)\s*s?\s*[–\-—~～至]\s*(\d+(?:\.\d+)?)\s*s?/;
 export function timeRangeSeconds(text) {
   const m = TIME_RANGE_NUM.exec(text);
@@ -263,9 +270,13 @@ export function shotBlocks(lines) {
         }
         continue;
       }
-      if (TIME_RANGE.test(text)) {
+      if (TIME_RANGE.test(text) || IR_SHOT.test(text)) {
         if (cur) out.push(cur);
         cur = [[no, text]];
+      } else if (cur && IR_FIELD.test(text)) {
+        // IR 顶层字段结束当前镜头块（overall_soundscape 等不算画面正文）
+        out.push(cur);
+        cur = null;
       } else if (cur) {
         cur.push([no, text]);
       }
@@ -317,7 +328,9 @@ const SPEECH_METADATA =
   /[（(]\s*(?:[^()（）,，;；]+[,，;；]\s*)*/.source + SPEECH_LANGUAGE + /(?:\s*[,，;；][^()（）,，;；]+)*\s*[)）]\s*[：:]/.source;
 const SEEDANCE_DIALOGUE = `(?:${SPEECH_VERB}${/\s*[：:]?/.source}|${SPEECH_METADATA})${/\s*\{([^{}]+)\}(?!\})/.source}`;
 const SINGLE_QUOTED_SPEECH = SPEECH_VERB + /(?:\s*[（(][^()（）]+[)）])?\s*[：:]?\s*'((?:[^']|(?<=[A-Za-z])'(?=[A-Za-z]))+)'/.source;
-const DIALOGUE_RE = new RegExp(`${QUOTE_RE.source}|${SEEDANCE_DIALOGUE}|${SINGLE_QUOTED_SPEECH}`, "gi");
+// H3 官方 Context-IR：<d> 是 tokenizer 特殊 token，台词逐字保留（V3.26 H3 一律官方格式）
+const IR_DIALOGUE = /<d>\s*(?:\[[^\]]+\]\s*)?([^<]+)<\/d>/.source;
+const DIALOGUE_RE = new RegExp(`${QUOTE_RE.source}|${SEEDANCE_DIALOGUE}|${SINGLE_QUOTED_SPEECH}|${IR_DIALOGUE}`, "gi");
 
 export const ACTION_PREFIXES = [
   "第",
@@ -338,8 +351,8 @@ export function stripDialogueContent(line) {
   let result = "";
   for (const match of line.matchAll(DIALOGUE_RE)) {
     result += line.slice(offset, match.index);
-    const speech = match[4] ?? match[5];
-    if (speech !== undefined) result += match[0].slice(0, -speech.length - 1);
+    const speech = match[4] ?? match[5] ?? match[6];
+    if (speech !== undefined) result += match[0].slice(0, match[0].indexOf(speech));
     offset = match.index + match[0].length;
   }
   return result + line.slice(offset);
@@ -364,7 +377,7 @@ export function dialogueQuotes(lines) {
       section = "";
     }
     for (const m of ln.matchAll(DIALOGUE_RE)) {
-      const speech = m[4] ?? m[5];
+      const speech = m[4] ?? m[5] ?? m[6];
       if (speech !== undefined) {
         if (speech.trim()) out.push([i + 1, speech]);
         continue;

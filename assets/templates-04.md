@@ -99,6 +99,35 @@ NO
 
 > **V3.16 无台词段模板**：见 [assets/templates-execution.md](templates-execution.md) 四（首行声明 + 技术清单 + 九项锁定）。
 
+### 骨架 A · H3 官方 Context-IR 变体（H3 项目一律用本变体）
+
+> **V3.26 决定：H3 不再走自然语言骨架**——平台/网关能力谁也不清楚，按官方标准写（`<d>`/`<Subject N>` 标签体系），入口不接受时按实测口径登记调整（能力实测优先），不为此维护第二套模板。
+> 语法唯一源：prompt-video 三·五「H3 直连（Context-IR）」行；**在模板里改语法=违规**。选型判据与字段映射见 prompt-video「生成路径判定」。段内跨环境切镜另加多帧对齐配方（见 prompt-video，`Picture k` 对齐到秒）。
+> 时长整数秒（4-15s，9.5→10）；图 ≤9 总数 ≤12；音色参考 ≤3 段（2-15s）。
+
+```text
+subject_definitions:
+- <Picture 1> (from Shot 1)：{首帧图——锁定开镜构图/机位高度/光线方向}。
+- <Picture 2>：{角色身份图——锁定脸/发式/服装；不复刻白底与站姿}。
+- <Picture 3>：{场景图——锁定空间布局与窗光}。
+- <Audio 1>：{角色音色参考——只取音色；不复现参考台词；不作 BGM/环境声}。
+summary: {ref2va / t2va / i2va / fl2va 任务——图/文生视频，本段 {N} 镜 {X}s，保持主体身份与场景一致}。
+
+integrated_multimodal_description:
+[Shot 1] At 00:00.000, the camera cuts to <Picture 1>: {机位/景别/焦段 mm}。{主体起始状态：谁在哪、朝哪、手在哪}；{动作三段式：从{起始}，{过程动词链+速度}，至{明确终点}}。<Subject 1> (S1) speaks softly, <d>[Chinese] {台词原文}</d>
+[Shot 2] At 00:0{X}.XXX, the camera cuts to {机位/景别}: {可见动作链……}。HARD CUT.
+{……}
+
+overall_soundscape: begins with {声源1}，随后{声源2}；{关键台词时背景进一步安静}；结尾只留{延续音}。没有第二种声音，也没有任何持续声底。
+non_diegetic_music: N/A
+retention_analysis:
+- <Picture 1>：fully_preserved
+- <Picture 2>：fully_preserved
+- <Picture 3>：partially_copy
+```
+
+**H3 变体自检（段落级单次）**：时长整数秒且 ≤15s；`[Shot k]` 切点时刻=前面镜头秒数累计（含多帧对齐指令时三者一致）；台词 `<d>` 内逐字=01 定稿；`overall_soundscape` 有正向收尾句；`non_diegetic_music: N/A` 已写；无台词段在正文含「无台词、无旁白、无人声」；每镜过可拍摄三问（prompt-video 0.14，`--gate A21`）。
+
 ### 骨架 B 模板（单镜头，i2v 首帧模式——**特例路线**：fl2va / "一镜到底张力" / 复杂场景拆成多个单镜片段供剪辑拼接时用，理由写进 01 分镜表）
 
 ````markdown

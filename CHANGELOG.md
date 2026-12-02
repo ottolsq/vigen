@@ -4,6 +4,7 @@
 
 ### 新增
 
+- **H3 一律官方 Context-IR**：H3 项目不再写自然语言骨架——平台/网关能力谁也不清楚，统一按官方结构化格式输出（`<d>`/`<Subject N>` 标签体系；填空模板新增 assets/templates-04.md「H3 官方 Context-IR 变体」）。校验器按**字段级语义**同步认 IR（Python/Node 双端）：`<d>` 台词进 K1 逐字核对与台词剥离；K8 要求「镜头正文字段内、完整时间码之后带正文的 `[Shot k]` 行」（同前缀备注字段即使紧接空字段也不算、纯时间码、字段外行首、空字段均不放行；官方无冒号写法与冒号前空格的字段名都放行）；K7 认 `[Shot k] At 00:XX.XXX` 镜头块、镜头块只按**官方已知 IR 顶层字段的完整名**截断（声音字段里的「风吹」不是画面环境动态；镜头正文续行标签如 `camera:`/`summary_note:` 不算边界）；K17 解析 `overall_soundscape` 字段末尾且完整收尾句必须是结尾（台词代写、收尾后追加声源、缩进/冒号前空格写法、带时间标记的续行都纳入检查）；格式决策唯一源 = prompt-video「生成路径判定」，models.md 路由表同步为同一结论。
 - **单一事实源清理**：清理 10 组跨文件逐字重复（templates-character 0c → prompt-images 0.5；templates-03 四视图合图 → extended-views；templates-01 压缩账表/立项单重复行/分场剧本体/短剧集字段 → screenwriting-craft；consistency 锚定表重复行 → templates-02；templates-execution 段状态账 → templates-01；templates-04 走位总谱 → templates-execution 五；prompt-video 官方引文 → models 等），副本一律改指针。`lint_docs.py` 新增第 5 项「跨文件逐字重复句」门（警告级，`--strict` 升级；2 组「模板公式 ↔ 实例」设计性对照列入白名单）；18 项可选能力清单由 `selftest.sh` 断言与 templates-execution 六同步，改一处漏一处即失败。
 - **运镜库拆卷**：`cinematography.md`（69KB）拆为主卷（运镜决策表/40 运镜/机位/光影/避坑，37KB）+ `cinematography-transitions.md`（转场 8+5）、`cinematography-shots.md`（景别+竖屏）、`cinematography-rhythm.md`（段长/峰值/节奏模板）、`cinematography-scenes.md`（7 类场景序列，命中才读）；旧「cinematography 六节/七节/八节」指针经存根落地。
 - **模板拆卷**：`assets/templates.md`（80KB）按 00–06 拆成 7 卷（`templates-00.md` … `templates-06.md`，2–20KB），原文件只留索引与存根；旧指针「templates.md 04」照旧能落地。阶段 2-4 由整读 80KB 变为读 `templates-03.md`（19KB）。

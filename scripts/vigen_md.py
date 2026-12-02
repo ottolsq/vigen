@@ -225,6 +225,16 @@ def table_rows(lines: Optional[List[str]], required: Tuple[str, ...],
 _SEGMENT_HEAD = re.compile(r"^##\s*(段落|段\d|段\s|镜头\s*(?:S|A)?\d+(?:v\d+)?[a-z]?)")
 _TIME_RANGE = re.compile(
     r"^\s*\d+(?:\.\d+)?\s*s?\s*[–\-—~～至]\s*\d+(?:\.\d+)?\s*s?\s*[｜|]")
+# H3 官方 Context-IR 的镜头首行：[Shot 1] At 00:00.000, the camera cuts to…（V3.26 H3 一律官方格式）
+_IR_SHOT = re.compile(r"^\s*\[Shot\s*\d+\]\s*At\s*\d{2}:\d{2}\.\d{3}", re.I)
+# IR 顶层字段只认官方已知字段名（允许缩进）——镜头块的结束边界：
+# 声音字段的「风吹」不是画面动态；镜头正文续行的标签（camera: 等）不算边界
+_IR_TOP_FIELDS = (
+    "subject_definitions", "summary", "detailed_description",
+    "integrated_multimodal_description", "overall_soundscape",
+    "non_diegetic_music", "retention_analysis",
+)
+_IR_FIELD_RE = re.compile(r"^\s*(?:" + "|".join(_IR_TOP_FIELDS) + r")\s*[:：]")
 _TIME_RANGE_NUM = re.compile(
     r"^\s*(\d+(?:\.\d+)?)\s*s?\s*[–\-—~～至]\s*(\d+(?:\.\d+)?)\s*s?")
 
@@ -297,10 +307,14 @@ def shot_blocks(lines: Optional[List[str]]) -> List[List[Tuple[int, str]]]:
                     out.append(cur)
                     cur = None
                 continue
-            if _TIME_RANGE.match(text):
+            if _TIME_RANGE.match(text) or _IR_SHOT.match(text):
                 if cur:
                     out.append(cur)
                 cur = [(no, text)]
+            elif cur is not None and _IR_FIELD_RE.match(text):
+                # IR 顶层字段结束当前镜头块（overall_soundscape 等不算画面正文）
+                out.append(cur)
+                cur = None
             elif cur is not None:
                 cur.append((no, text))
         if cur:
@@ -365,7 +379,9 @@ _SPEECH_METADATA = (
 _DIALOGUE_RE = re.compile(
     QUOTE_RE.pattern
     + rf"|(?:{_SPEECH_VERB}\s*[：:]?|{_SPEECH_METADATA})\s*\{{([^{{}}]+)\}}(?!\}})"
-    + rf"|{_SPEECH_VERB}(?:\s*[（(][^()（）]+[)）])?\s*[：:]?\s*'((?:[^']|(?<=[A-Za-z])'(?=[A-Za-z]))+)'",
+    + rf"|{_SPEECH_VERB}(?:\s*[（(][^()（）]+[)）])?\s*[：:]?\s*'((?:[^']|(?<=[A-Za-z])'(?=[A-Za-z]))+)'"
+    # H3 官方 Context-IR：<d> 是 tokenizer 特殊 token，台词逐字保留（V3.26 H3 一律官方格式）
+    + rf"|<d>\s*(?:\[[^\]]+\]\s*)?([^<]+)</d>",
     re.IGNORECASE,
 )
 
@@ -375,7 +391,7 @@ ACTION_PREFIXES = ("第", "格", "镜", "段", "场景状态", "场景", "镜头
 def strip_dialogue_content(line: str) -> str:
     """Ignore spoken text while retaining the speaker, cue, and reference tag."""
     def strip_match(match: re.Match) -> str:
-        for group in (4, 5):
+        for group in (4, 5, 6):
             if match[group] is not None:
                 return line[match.start():match.start(group)]
         return ""
@@ -402,7 +418,7 @@ def dialogue_quotes(lines: Optional[List[str]]) -> List[Tuple[int, str]]:
                 continue
             section = ""
         for m in _DIALOGUE_RE.finditer(ln):
-            speech = m[4] if m[4] is not None else m[5]
+            speech = m[4] if m[4] is not None else m[5] if m[5] is not None else m[6]
             if speech is not None:
                 if speech.strip():
                     out.append((i, speech))
