@@ -771,7 +771,7 @@ export function gateA18(project) {
     if (cjk > 260) {
       findings.push(finding(
         "A18", DOC_FILES["03"], block[0][0],
-        `图片提示词正文 ${cjk} 汉字（>260）：约束过密可能压制 GPT-image 想象力；按 prompt-rules 0.12 先删无关装饰→再删重复维度→最后才动风格/光线锚`,
+        `图片提示词正文 ${cjk} 汉字（>260）：约束过密可能压制 GPT-image 想象力；按 prompt-images 0.12 先删无关装饰→再删重复维度→最后才动风格/光线锚`,
       ));
     }
     const constraints = (text.match(CONSTRAINT_WORD_RE) || []).length;

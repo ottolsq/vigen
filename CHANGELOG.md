@@ -5,6 +5,11 @@
 ### 新增
 
 - **单一事实源清理**：清理 10 组跨文件逐字重复（templates-character 0c → prompt-images 0.5；templates-03 四视图合图 → extended-views；templates-01 压缩账表/立项单重复行/分场剧本体/短剧集字段 → screenwriting-craft；consistency 锚定表重复行 → templates-02；templates-execution 段状态账 → templates-01；templates-04 走位总谱 → templates-execution 五；prompt-video 官方引文 → models 等），副本一律改指针。`lint_docs.py` 新增第 5 项「跨文件逐字重复句」门（警告级，`--strict` 升级；2 组「模板公式 ↔ 实例」设计性对照列入白名单）；18 项可选能力清单由 `selftest.sh` 断言与 templates-execution 六同步，改一处漏一处即失败。
+- **运镜库拆卷**：`cinematography.md`（69KB）拆为主卷（运镜决策表/40 运镜/机位/光影/避坑，37KB）+ `cinematography-transitions.md`（转场 8+5）、`cinematography-shots.md`（景别+竖屏）、`cinematography-rhythm.md`（段长/峰值/节奏模板）、`cinematography-scenes.md`（7 类场景序列，命中才读）；旧「cinematography 六节/七节/八节」指针经存根落地。
+- **模板拆卷**：`assets/templates.md`（80KB）按 00–06 拆成 7 卷（`templates-00.md` … `templates-06.md`，2–20KB），原文件只留索引与存根；旧指针「templates.md 04」照旧能落地。阶段 2-4 由整读 80KB 变为读 `templates-03.md`（19KB）。
+- **提示词规则拆卷**：`prompt-rules.md`（132KB）拆为总卷（共享认知 0.1-0.11 + 三卷索引 + 校验，33KB）、`prompt-images.md`（44KB：0.5 / 0.12 / 一 / 三·一）、`prompt-video.md`（58KB：0.7 / 0.13 / 0.14 / 二 / 三·二 / 三·五 / 三·六）。**编号不变**，总卷对已迁出的节只留存根，既有「prompt-rules 0.13 / 二 / 三·六」式指针照旧能落地；`pack.py` 的骨架抽取改为先读 `prompt-video.md` 再回退 `prompt-rules.md`。
+- **体积**：`SKILL.md` 62KB → 34KB。逐阶段步骤拆成 6 张阶段卡（`references/stage-0-gate0.md` … `stage-6-edit.md`，SKILL 只留阶段总表与指针），24 条硬规则压到要点级（删掉已在各自「家」里的枚举与轶事），失败处置段（回退阶梯/诊断纪律/两次升级/缺陷传播/结果状态五级）迁入 `production-workflow.md` 六节。
+- **流程降频**：04 评审从「每个正式段」改为「整卷一次 + 抽样 2 段」，单段改动只复评该段；子代理并行阈值从「>6 镜或 >2 段」降到「≥3 镜或 ≥1 段」；新增**小项目档**（≤8 镜 + 单场景 + 无打斗 + 台词 ≤5 句）：GATE0 只问六问、03 不派独立评审、04 整卷一次自检、不派子代理。
 - 04 视频提示词新增**可拍摄性**硬规则 24 与规则全文 `prompt-rules 0.14`：心理/内省、文学比喻、旁白宿命、抽象氛围与评价性成语四类禁写，抽象情绪按「动作／物件／声音／停顿秒数」四类载体改写；表演注的 Y 必须是可见演法，不写心理动机与"核心是…"式主题句；每镜过可拍摄三问。新增 `--gate A21` 机检（同段 ≥3 个文学化词判整段重写，1-2 词只提醒；词表按现有夹具校准为零误报）。
 - 明确只做独立单镜试拍时，可直接获得一条视频提示词和回看要点，无需先建项目。既有项目修改、多镜和正式交付仍走原流程。
 

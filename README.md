@@ -36,12 +36,12 @@ The hard part of AI video is not "having tools"; it is "knowing how to direct th
 | Skill VFX / magic circles / sword aura / particles | Niagara three-layer lighting + mage / archer / swordsman forms + motion trails → [vfx-effects.md](references/vfx-effects.md) |
 | Add or change shots mid-project | Living-script revision (local reflow, stable shot IDs) → [SKILL.md](SKILL.md) |
 | Characters teleport / swap / disappear between segments | Segment blocking ledger + 04 blocking score + continuity iron rules → [consistency.md](references/consistency.md) |
-| Cuts feel harsh; actions do not connect | Action bridge at every cut (previous shot's ending → this shot's opening) → [templates.md](assets/templates.md) 04 |
-| Crowd extras change every shot; colors clash | Group anchor table + group reference sheet (costume only; avoid protagonist colors) → [templates.md](assets/templates.md) 02/03 |
+| Cuts feel harsh; actions do not connect | Action bridge at every cut (previous shot's ending → this shot's opening) → [templates-04.md](assets/templates-04.md) |
+| Crowd extras change every shot; colors clash | Group anchor table + group reference sheet (costume only; avoid protagonist colors) → [templates-02.md](assets/templates-02.md) / [templates-03.md](assets/templates-03.md) |
 | Negative words: where do they go? | Two-part negative block (global + per-segment continuity, when the model supports a negative field) → [templates-execution.md](assets/templates-execution.md) §7 |
 | Image prompts get longer and the image gets deader | Two-tier image constraint budget (technical sheet full / narrative concise-intent) → [prompt-rules.md](references/prompt-rules.md) 0.12 |
 | Every segment needs a first-frame image (costly) | Seedance projects skip L1 scene images; H3/happyhorse still require them → [prompt-rules.md](references/prompt-rules.md) §1.3 |
-| Structure is right but density is low; shots read like an outline | Per-shot blocking + background action line + lens mm + four-group negative library + light-evolution line → [templates.md](assets/templates.md) 04 |
+| Structure is right but density is low; shots read like an outline | Per-shot blocking + background action line + lens mm + four-group negative library + light-evolution line → [templates-04.md](assets/templates-04.md) |
 
 ## Workflow
 
@@ -109,14 +109,26 @@ H3 and Seedance differ in reference-to-video capability and text adherence. **Th
 ## Directory layout (the single source of truth for rules)
 
 ```
-├── SKILL.md              # GATE0 questionnaire + workflow + intent routing (live-script revision / change-impact propagation) + 23 hard rules + K1-K17 checks + A16-A20 opt-in audits + master-fact list + execution contract + independent review / two-round escalation / defect propagation + fallback ladder + efficiency kit (segment packet / freeze card / batch gates)
+├── SKILL.md              # Trigger conditions + stage table & gates + intent routing + 24 hard rules (points + pointers) + rule-ownership map + efficiency discipline (read discipline / parallelism / stop points / E2) — ~34 KB; per-stage steps live in references/stage-*.md
 ├── references/
+│   ├── stage-0-gate0.md  # Stage card: GATE0 questionnaire + alignment duty + project layout/versioning/light mode + small-project lane
+│   ├── stage-1-script.md # Stage card: 1a script writing + GATE1.5 sign-off
+│   ├── stage-1b-storyboard.md # Stage card: 1b storyboard + anchoring sheet + GATE1 text confirmation
+│   ├── stage-2-4-images.md # Stage card: 2-4 image prompts (03)
+│   ├── stage-5-video.md  # Stage card: 5 video prompts + dialogue (04/05)
+│   ├── stage-6-edit.md   # Stage card: 6 edit list (06) + series wrap-up
 │   ├── screenwriting-craft.md # Script craft: seven-hole self-check + dialogue-as-action + scene engine + payoff + seven opposition forms + four misunderstanding tests + hook discipline + three-layer story + GATE1.5 + Form B vertical drama + source-compression ledger
 │   ├── short-drama-market.md # Platform short-drama planning: tiers / episode counts / 40 tracks / genre / emotion contract / unit chain / paywall / first-three-episode beat cards (vertical drama only)
 │   ├── content-compliance.md # Filing category + 11 red lines + violence/superstition specifics + sensitive-word replacement (vertical drama only)
-│   ├── prompt-rules.md   # Four foundational models + 0.7 generability gate + 0.8 technical-action anchors + 0.9 orientation + 0.10 direction/target anchors + 0.12 image constraint budget + 0.13 action-density tiers + scale kit + mixing language + image/video skeletons A·B + six prop rules + L1-L4 grading (Seedance skips scene images) + vocal formula + 3·6 reference-image three-part attachment + checks (A1-A16 + 13 spot checks + K17 + A17/A18/A19 opt-in)
+│   ├── prompt-rules.md   # Umbrella: shared cognition 0.1-0.11 (semantic binding / anti-prior / positive-vs-negative / timestamps / pitfalls / technical actions / orientation / direction anchors / quantifiable constraints) + volume index + checks (A1-A16 + 13 spot checks + K17 + A16-A21 opt-in)
+│   ├── prompt-images.md  # Images volume: 0.5 reference-image standards + 0.12 constraint budget + §1 image skeletons 0/1/2/3/4/4·5 + §3.1 twelve slots
+│   ├── prompt-video.md   # Video volume: 0.7 generability + 0.13 action density + 0.14 filmability + §2 skeletons A/B (incl. pronoun discipline / selector / generation path) + §3.2 slots + §3.5 dialogue markers + §3.6 reference-attachment (incl. §3.7)
 │   ├── models.md         # Model capability profiles + generation-path decision + model-switch guide (Seedance/H3 action-density rows)
-│   ├── cinematography.md # R1-R7 camera-function table + five motivation categories + 40 moves + 8 generation-side / 5 editing-side transitions + shot semantics + dialogue coverage + working shot sizes + lighting library + peak emphasis + shot duration/rhythm + vertical safe zones + 7 scene sequence types
+│   ├── cinematography.md # Main volume: R1-R7 camera-function table + five motivation categories + 40 moves + physical-parameter examples + shot semantics + pitfalls & smoothing + lighting library
+│   ├── cinematography-transitions.md # Transitions volume: 8 generation-side + 5 editing-side (mandatory choice for the transition column)
+│   ├── cinematography-shots.md # Shot-size volume: size table + dialogue coverage + working sizes + vertical safe zones
+│   ├── cinematography-rhythm.md # Rhythm volume: shot-duration baseline + five rhythm methods + short-drama rules + peak emphasis + 15/30/60s templates
+│   ├── cinematography-scenes.md # Sequence volume: seven high-frequency scene sequences (read on hit)
 │   ├── realism.md        # De-AI look + four tension methods + surface tiers + anatomy constraints + animal physicality layer + period discipline + physicalized text
 │   ├── styles.md         # 16 style library (incl. Pixar 3D) + color palette + style extraction + project isolation
 │   ├── consistency.md    # Nine-item lock list + costume locking + persistent scene elements + master-fact list + four prop time-arc fields (unique instance / opening state / transition points / end state) + body-prop spatial ledger + segment blocking / group anchoring + bad-reference handling + four-layer anchoring + reference-image standards + character routing / baseline-reference method + minimal reference set + voice extraction + series memory + failure propagation
@@ -130,16 +142,23 @@ H3 and Seedance differ in reference-to-video capability and text adherence. **Th
 │   ├── expressions.md / director-styles.md / extended-views.md / emotion-craft.md / ugc-realism.md / anime-to-real.md  # [extensions]
 │   ├── learning-guide.md # Learning guide (defect list / usage boundaries / source ledger) — not in the daily execution path
 │   ├── execution-pitfalls.md # Execution-side pitfalls (not in Module Map/runtime)
-│   ├── production-workflow.md # Production workflow details: change-impact matrix / live-script revision / stable shot IDs / segment units / canvas sync / six execution-contract rules
+│   ├── production-workflow.md # Production workflow details: change-impact matrix / live-script revision / stable shot IDs / segment units / canvas sync / six execution-contract rules / §6 failure handling (fallback ladder / diagnosis / two-round escalation / defect propagation / result states)
 │   └── _archive-suspended-claims.md  # Archived suspended claims (do not read/use)
 ├── assets/
-│   ├── templates.md      # Standard templates for project files 00-06 (01 includes project status card / change-impact list / prop state facts / compression ledger / on-screen props / lens column; 02 includes master-fact list / four prop fields / costume tiers / persistent scene state / four-group negative library; 03 includes direction anchors / target-state images / vertical safe zones / Seedance no-scene-image; 04 includes PLAN/REF + PLAN-TAIL / attachment order / per-shot routes / background action lines / lens / light evolution; 06 includes shot duration / editing transitions / rhythm / key sound mixing)
+│   ├── templates.md      # Master index for 00-06 templates (volume entry points + legacy-section stubs; bodies split into templates-00…06)
+│   ├── templates-00.md   # 00_series state: order form / episode synopsis / character & prop state / previous tail frame / unresolved threads
+│   ├── templates-01.md   # 01_plan & script: status card / change list / GATE0 record / script / beat sheet / duration budget / plot points / shot table / fight ledger / segment state / validation record
+│   ├── templates-02.md   # 02_anchoring: style bible / palette / negative list / group / character / costume / scene / prop anchors
+│   ├── templates-03.md   # 03_image prompts: asset matrix / safety wording / empty shots / §1.5-1.7 / prop / scene / scene-image references
+│   ├── templates-04.md   # 04_video prompts: skeleton-A segment template + skeleton-B single-shot template
+│   ├── templates-05.md   # 05_voice & dialogue: no-dialogue branch / dialogue list / delivery library / voice reference / SPEAKER LOCK
+│   ├── templates-06.md   # 06_edit list: assembly / audio layers / grading / de-grease / stabilization / offload / export
 │   ├── templates-character.md  # Character reference templates (0a combined sheet default / split fallback / 0c / multi-face strip / 0d)
 │   ├── templates-assets.md     # Asset-system templates (asset table / character templates A·B / LOOK / expression-action matrices / scene bible / prop turnaround / 7-role palette)
 │   ├── templates-execution.md  # Execution-contract templates (batch card / segment state ledger / A1-A16 validation record / nine-item segment lock / no-dialogue segment / one-page segment template with blocking score / light evolution / action bridges / two-part negative block / environment-effect ledger / segment packet / freeze card / quality defect ledger)
 │   └── templates-review.md     # Independent review gate (reviewer brief + script/02/03/04/05 scorecards + review record)
 ├── scripts/
-│   ├── check.py          # Thin validation layer (K1-K17 mechanical gates; A16-A20 opt-in; light profile + --video-variant + --batch)
+│   ├── check.py          # Thin validation layer (K1-K17 mechanical gates; A16-A21 opt-in; light profile + --video-variant + --batch)
 │   ├── check.mjs         # Node CLI (with Python: delegates to check.py; without Python: K1-K17 subset)
 │   ├── pack.py           # Batch-production efficiency tool (segment packet / freeze card)
 │   ├── batch-gates.json  # Single source for batch gate mapping (03/04/05/milestone)
@@ -217,7 +236,7 @@ No manual invocation is needed after installation — intents such as "make me a
 ## Known boundaries
 
 - Produces prompts and project files only; does not call generation APIs or perform editing. check.py / check.mjs only read project Markdown; they do not call APIs or modify files
-- `check.mjs` (V3.24): **with Python it delegates to check.py (authoritative, full set) and returns its exit code; without Python it runs only the default K1-K17 subset**. A16-A20 are outside the default gate set and require Python; `VIGEN_NODE_NO_DELEGATE=1` forces the local subset; `VIGEN_PYTHON` / `VIGEN_CHECK_PY` override the interpreter and delegated script (tests). The old Node implementations for the extra gates remain as unregistered legacy code
+- `check.mjs` (V3.24): **with Python it delegates to check.py (authoritative, full set) and returns its exit code; without Python it runs only the default K1-K17 subset**. A16-A21 are outside the default gate set and require Python; `VIGEN_NODE_NO_DELEGATE=1` forces the local subset; `VIGEN_PYTHON` / `VIGEN_CHECK_PY` override the interpreter and delegated script (tests). The old Node implementations for the extra gates remain as unregistered legacy code
 - **A16 (lock-before-write)** is an opt-in audit: style-bible verbatim / on-screen REF registration / persistent presence. Technical actions and three-element orientation remain human-reviewed
 - **A17 (execution-contract evidence)** is outside the default gates but required for batch acceptance. See the [execution contract](references/production-workflow.md) (section 4) for the required checks and the Node fallback
 - **A18 (image constraint budget)** is an opt-in audit: flags 03 image prompts over 260 CJK characters or more than 10 constraint words; technical sheets and text-layout images are exempt. Reduce prompts per prompt-rules 0.12 after a warning; never delete load-bearing anchors just to pass A18

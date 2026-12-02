@@ -35,6 +35,10 @@ from vigen_md import (
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 PROMPT_RULES = SKILL_ROOT / "references" / "prompt-rules.md"
+PROMPT_RULE_FILES = (
+    SKILL_ROOT / "references" / "prompt-video.md",
+    SKILL_ROOT / "references" / "prompt-rules.md",
+)
 _ID_RE = re.compile(r"^((?:S|A)?)(\d+)([a-z]?)(?:v(\d+))?$")
 
 
@@ -234,24 +238,27 @@ def _expand_shots(spec: str) -> List[str]:
 
 
 def _extract_skeleton(which: str) -> str:
-    try:
-        lines = PROMPT_RULES.read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return "（骨架全文缺失：找不到 references/prompt-rules.md）"
+    """骨架全文：V3.26 起在 prompt-video.md，旧布局回退 prompt-rules.md。"""
     marker = "### 骨架 %s" % which
-    start = -1
-    for i, ln in enumerate(lines):
-        if ln.startswith(marker):
-            start = i
-            break
-    if start < 0:
-        return "（骨架 %s 未找到）" % which
-    end = len(lines)
-    for j in range(start + 1, len(lines)):
-        if lines[j].startswith("### ") or lines[j].startswith("## "):
-            end = j
-            break
-    return "\n".join(lines[start:end]).strip()
+    for path in PROMPT_RULE_FILES:
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        start = -1
+        for i, ln in enumerate(lines):
+            if ln.startswith(marker):
+                start = i
+                break
+        if start < 0:
+            continue
+        end = len(lines)
+        for j in range(start + 1, len(lines)):
+            if lines[j].startswith("### ") or lines[j].startswith("## "):
+                end = j
+                break
+        return "\n".join(lines[start:end]).strip()
+    return "（骨架 %s 未找到：prompt-video.md 与 prompt-rules.md 均无）" % which
 
 
 def _previous_ending_frame(doc04: List[str], segment: str, shots: List[str]) -> str:
@@ -415,7 +422,7 @@ def build_segment_packet(project: Project, segment: str, shots_spec: Optional[st
     out.append("")
     out.append("## 7. 生产要求")
     out.append("- 填段生产卡/锁定清单九项/时间账/状态三问/走位总谱/动作桥/负面清单（按模型能力）")
-    out.append("- 动作描述密度按 prompt-rules 0.13：默认意图级；峰值才展开秒级微操")
+    out.append("- 动作描述密度按 prompt-video 0.13：默认意图级；峰值才展开秒级微操")
     out.append("- 不确定的字段回看本文件行号；禁止凭记忆手打冻结字段")
     out.append("")
     out.append("## 8. 源文件指纹")

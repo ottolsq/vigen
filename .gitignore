@@ -2,6 +2,7 @@
 __pycache__/
 *.pyc
 tests/
-docs/
+docs/superpowers/
 .claude/
 study/
+temp/

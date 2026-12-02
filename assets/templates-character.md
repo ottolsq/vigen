@@ -1,6 +1,6 @@
 # 人物参考图模板（0a/0b/0c/多人脸对照条/0d）
 
-> 何时读：阶段2-4 写 03 人物参考图时。从 assets/templates.md 拆出（V3.16，控制单文件长度）。
+> 何时读：阶段2-4 写 03 人物参考图时。从 `assets/templates-03.md` 拆出（V3.16，控制单文件长度）。
 > 默认路径：**0a 合图变体**（左半大幅正脸 + 右半三视图，下游使用形态见 prompt-rules 0.5，含 Seedance 例外）；0a-0b 分张与单锚派生为退路。规则全文见 consistency 三节 / prompt-rules 0.5。
 
 ## 一、人物参考图（阶段2）
@@ -52,9 +52,7 @@ Aspect ratio 4:5
 > **可选单锚派生路径**：启用时本图从 0a 正面全身锚点改图派生（第一句写 `Zoom in to an extreme close-up head-and-shoulders portrait...`），不再独立文生图；派生图之间不互相参考。
 
 ### {角色名} · 0c 按需补充锚（≤2 张）
-- 表情板：`expression studies sheet, same face: neutral, smiling, sad, angry, front view, plain white background`
-- 单张表演特写（微笑/哭泣/愤怒等）：`{表情描述}, same face as the identity reference, plain white background`；身份参考挂 0b 中性面部特写，用途声明写"锁定脸型/五官/发型；不复刻其构图与中性表情"
-- 服装细节图：{花纹复杂服装的单独特写}
+> 表情板 / 单张表演特写 / 服装细节图的写法与约束见 `references/prompt-images.md` 0.5 的 0c 节（含多格表情板规格、群像总览板等扩展）；本模板不重复。
 
 > 画幅：每条补充锚提示词写 `Aspect ratio 1:1`。用户点名表情特写时，0b 中性身份锚仍必做；本 0c 特写不替代 0b，也不入情景图参考组。
 

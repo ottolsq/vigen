@@ -102,7 +102,7 @@ export function gateK8(project) {
       if (!texts.has(sec)) {
         findings.push(finding(
           "K8", DOC_FILES["04"], start,
-          `骨架A缺节：${sec}（须单独成行——prompt-rules 骨架槽位清单）`,
+          `骨架A缺节：${sec}（须单独成行——prompt-video 骨架槽位清单）`,
         ));
       }
     }

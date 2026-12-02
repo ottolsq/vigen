@@ -36,12 +36,12 @@ AI 视频制作的痛点不在"没有工具"，而在"不知道怎么指挥工�
 | 技能特效/法阵/剑气/粒子爆发 | Niagra 三层光效（emissive/分层/高光锚定）+ 法师/射手/剑修三类形态 + 动态轨迹 → [vfx-effects.md](references/vfx-effects.md) |
 | 中途要加镜头/改情节 | 活剧本修订（局部重排 + 稳定镜号），不重走全流程 → [SKILL.md](SKILL.md) |
 | 人物跨段瞬移/换位/消失 | 段走位账 + 04【走位总谱】+ 连续性铁律（每角色位置/坐站走/朝向）→ [consistency.md](references/consistency.md) |
-| 切点生硬、动作接不上 | 每个切点写动作桥（上镜结尾→本镜开头）→ [templates.md](assets/templates.md) 04 |
-| 群演每镜换一批人、服装乱色 | 群像锚定表 + 群像参考图（只锁服装形象，避开主角主色）→ [templates.md](assets/templates.md) 02/03 |
+| 切点生硬、动作接不上 | 每个切点写动作桥（上镜结尾→本镜开头）→ [templates-04.md](assets/templates-04.md) |
+| 群演每镜换一批人、服装乱色 | 群像锚定表 + 群像参考图（只锁服装形象，避开主角主色）→ [templates-02.md](assets/templates-02.md) / [templates-03.md](assets/templates-03.md) |
 | 负面词想用但不知道写哪 | 负面提示词两段式（全片通用+本段连续性，模型负向字段支持时）→ [templates-execution.md](assets/templates-execution.md) 七 |
 | 图片提示词越写越长、画面越来越死板 | 图片约束预算两档（技术参考图全量 / 叙事图精简意图版）→ [prompt-rules.md](references/prompt-rules.md) 0.12 |
 | 每段视频都要先出一张首帧图，成本高 | Seedance 项目免 L1 情景图（详细提示词+资产参考图直出；H3/happyhorse 维持必出）→ [prompt-rules.md](references/prompt-rules.md) 一节3 |
-| 提示词结构对但密度不够、镜头像大纲 | 逐镜动线+背景动作线 + 每镜焦段 mm + 四组负面词库 + 光影演变线 → [templates.md](assets/templates.md) 04 |
+| 提示词结构对但密度不够、镜头像大纲 | 逐镜动线+背景动作线 + 每镜焦段 mm + 四组负面词库 + 光影演变线 → [templates-04.md](assets/templates-04.md) |
 
 ## 工作流
 
@@ -109,14 +109,26 @@ H3 与 Seedance 在参考生视频能力和文本遵从度上有代差，**能�
 ## 目录结构（规则全文的唯一权威）
 
 ```
-├── SKILL.md              # GATE0 问卷（含叙事形态/平台）+ 工作流 + 意图路由（含活剧本修订/变更影响传播/局部重排）+ 23 条硬规则（要点+指针，含 K1-K17 check.py 门 + A16-A20 opt-in 审计 + 母版事实清单 + 执行契约 + 独立评审/两次升级/缺陷传播）+ 回退阶梯 + 停点收缩（真分叉才停）+ E2 挂图不阻塞 + 效率纪律（段任务包/速查卡/批次门）
+├── SKILL.md              # 触发条件 + 阶段总表与停点 + 意图路由 + 24 条硬规则（要点+指针）+ 规则归属表 + 效率纪律（读取纪律/并行/停点/E2）——约 34KB；逐阶段步骤在 references/stage-*.md
 ├── references/
+│   ├── stage-0-gate0.md  # 阶段卡：GATE0 九问 + 对齐义务 + 目录结构/版本管理/轻量模式 + 小项目档判定
+│   ├── stage-1-script.md # 阶段卡：1a 剧本创作 + GATE1.5 剧本定稿
+│   ├── stage-1b-storyboard.md # 阶段卡：1b 分镜 + 锚定表 + GATE1 文字确认
+│   ├── stage-2-4-images.md # 阶段卡：2-4 图片提示词（03）
+│   ├── stage-5-video.md  # 阶段卡：5 视频提示词 + 台词（04/05）
+│   ├── stage-6-edit.md   # 阶段卡：6 剪辑清单（06）+ 系列收尾
 │   ├── screenwriting-craft.md # 剧本创作：7 大漏洞自检 + 台词行动理论 + 场景发动机与升级六问 + 当集兑现 + 反对七式 + 误会四判据 + 钩子悬念纪律 + 故事三层分离 + GATE1.5 + 故事板四格 + 一·九 形态 B（竖屏短剧）+ 一·十 原文改编压缩账
 │   ├── short-drama-market.md # 平台短剧立项与排集：档位/集数 + 40 赛道 + 流派/情绪契约/单元链 + 六档证据×反驳 + 付费墙 + 前三集节拍卡（仅竖屏短剧项目读）
 │   ├── content-compliance.md # 内容合规：备案分类 + 11 条红线 + 暴力/迷信专项 + 敏感词替换（仅竖屏短剧项目读）
-│   ├── prompt-rules.md   # 四大底层认知 + 0.7 可生成性前置门 + 0.8 技术动作语义锚 + 0.9 朝向三要素 + 0.10 方向锚图/目标状态图 + 0.12 图片约束预算 + 0.13 动作描述密度分档 + 尺度三件套/入画即登记 + 混音工程语言 + 图片/视频骨架 A·B + 道具六条判定 + L1-L4 分级（Seedance 免情景图）+ 发声描述公式 + 三·六 参考图挂图三段式与语法对照 + 校验（A1-A16 + 13 抽查项 + K17 + A17/A18/A19 opt-in）
+│   ├── prompt-rules.md   # 总卷：共享认知 0.1-0.11（语义绑定/先验壁垒/正负引导/时间戳/踩坑/技术动作/朝向/方向锚/可量化）+ 三卷索引 + 校验（A1-A16 + 13 抽查项 + K17 + A16-A21 opt-in）
+│   ├── prompt-images.md  # 图片卷：0.5 参考图六条硬标准 + 0.12 约束预算 + 一 图片骨架 0/1/2/3/4/4·五 + 三·一 图片 12 槽位
+│   ├── prompt-video.md   # 视频卷：0.7 可生成性 + 0.13 动作密度 + 0.14 可拍摄性 + 二 视频骨架 A/B（含指代纪律/选择器/生成路径）+ 三·二 槽位 + 三·五 台词标记 + 三·六 挂图三段式（含三·七）
 │   ├── models.md         # 模型能力档案 + 生成路径判定 + 换模型指引（含 Seedance/H3 动作密度行）
-│   ├── cinematography.md # 运镜功能决策表（R1-R7）+ 动机五类词表 + 40 运镜 + 8 生成端/5 剪辑端转场 + 机位语义 + 对白场切法 + 工作景别 + 光影选型库 + 峰值与强调手段 + 单镜时长/节奏 + 竖屏构图安全区 + 7 类场景镜头序列
+│   ├── cinematography.md # 主卷：运镜功能决策表（R1-R7）+ 动机五类词表 + 40 运镜 + 物理参数级例句 + 机位语义 + 避坑与平滑 + 光影选型库
+│   ├── cinematography-transitions.md # 转场卷：8 生成端 + 5 剪辑端（01 转场列强制选型）
+│   ├── cinematography-shots.md # 景别卷：景别表 + 对白场切法 + 工作景别 + 竖屏构图安全区
+│   ├── cinematography-rhythm.md # 节奏卷：单镜时长基准 + 节奏五法 + 漫剧准则 + 峰值与强调手段 + 15/30/60s 模板
+│   ├── cinematography-scenes.md # 序列卷：7 类高频场景镜头序列（命中才读）
 │   ├── realism.md        # 去AI味 + 张力四法 + 表面两档与塑形约束 + 三·七 解剖学约束 + 七 动物物理层 + 朝代纪律 + 文字物理化
 │   ├── styles.md         # 16 风格库（含 Pixar 3D 动画电影）+ 色彩基调色板 + 风格提取解梦卡 + 项目风格隔离
 │   ├── consistency.md    # 〇 锁定清单 + 服装默认专属图 + 场景持续物/锁定三件套 + 母版事实清单 + 道具四字段（唯一实例/开场/转换点/终态）+ 段走位账/群像锚定 + 错误示范 ref 处理 + 四层锚定 + 参考图六条/头身分离 + 角色路由/基准参考法 + 最小参考集 + 音色自提取 + 系列记忆 + 失效传播
@@ -130,16 +142,23 @@ H3 与 Seedance 在参考生视频能力和文本遵从度上有代差，**能�
 │   ├── expressions.md / director-styles.md / extended-views.md / emotion-craft.md / ugc-realism.md / anime-to-real.md  # [扩展]
 │   ├── learning-guide.md # 学习指导（缺陷清单/使用边界/资料吸收台账）——不进日常执行链路
 │   ├── execution-pitfalls.md # 执行端操作坑清单（不进 Module Map/运行时）
-│   ├── production-workflow.md # 生产工作流细节：变更影响矩阵/局部重排/稳定镜号/段落制/画布同步/执行契约六条
+│   ├── production-workflow.md # 生产工作流细节：变更影响矩阵/局部重排/稳定镜号/段落制/画布同步/执行契约六条/六 失败处置（回退阶梯/诊断/两次升级/缺陷传播/结果状态）
 │   └── _archive-suspended-claims.md  # 停用主张归档（不读不用）
 ├── assets/
-│   ├── templates.md      # 00-06 项目文件标准模板（01 含项目状态卡/变更影响传播/道具状态事实/压缩账/入画道具/焦段；02 含母版事实清单/道具四字段/服装锁定档位/场景持续在场/四组负面词库；03 含方向锚图/目标状态图/竖屏安全区/Seedance 免情景图；04 含 PLAN/REF + PLAN-TAIL/挂图顺序表/逐镜动线/背景动作线/焦段/光影演变；06 含单镜时长/剪辑端转场/节奏/关键音效混音）
+│   ├── templates.md      # 00–06 模板**总索引**（各卷入口 + 旧指针存根；正文已按文档拆到 templates-00~06）
+│   ├── templates-00.md   # 00_剧情状态（系列级）：立项单/剧情摘要/角色状态/道具状态/上集尾帧/未回收伏笔
+│   ├── templates-01.md   # 01_方案与剧本：状态卡/变更清单/GATE0 记录/分场剧本/节拍表/时长预算/情节点/分镜总览/交手账/段状态账/校验记录
+│   ├── templates-02.md   # 02_锚定表：风格圣经/色彩基调/负面清单/群像/角色/服装/场景/道具锚定
+│   ├── templates-03.md   # 03_图片提示词：资产矩阵/安全措辞/空镜/一·五~一·七/道具/场景/情景参考图
+│   ├── templates-04.md   # 04_视频提示词：骨架 A 段落模板 + 骨架 B 单镜模板
+│   ├── templates-05.md   # 05_语音台词表：⓪无台词/台词清单/发声描述库/音色参考/SPEAKER LOCK
+│   ├── templates-06.md   # 06_剪辑清单：拼接/音频层/调色/去油腻/防抖/转存/导出
 │   ├── templates-character.md  # 人物参考图模板（0a 合图变体默认 / 分张退路 / 0c / 多人脸对照条 / 0d）
 │   ├── templates-assets.md     # 资产系统模板（资产表/人物模板 A·B/LOOK/表情动作矩阵/场景圣经/道具 turnaround/色板 7 角色）
 │   ├── templates-execution.md  # 执行契约模板（批次生产卡 / 段状态账 / 批次校验记录 A1-A16 / 段落锁定清单九项 / 无台词段 / 一页版段模板含走位总谱/光影演变/动作桥 / 负面提示词两段式 / 环境动效账 / 段任务包 / 冻结字段速查卡 / 质量缺陷台账）
 │   └── templates-review.md     # 独立评审门（评审子代理任务书 + 剧本/02/03/04/05 评分卡 + 评审记录表）
 ├── scripts/
-│   ├── check.py          # 薄校验层（K1-K17 机械门，纯标准库；A16-A20 为 opt-in；轻量 profile + --video-variant + --batch）
+│   ├── check.py          # 薄校验层（K1-K17 机械门，纯标准库；A16-A21 为 opt-in；轻量 profile + --video-variant + --batch）
 │   ├── check.mjs         # Node CLI（有 Python 自动委托 check.py 全量；无 Python 时 K1-K17 子集）
 │   ├── pack.py           # 批次生产效率工具（segment 段任务包 / freeze 冻结字段速查卡）
 │   ├── batch-gates.json  # 批次门映射唯一源（03/04/05/milestone）
@@ -217,7 +236,7 @@ cp -r references assets scripts ~/.claude/skills/vigen/
 ## 已知边界
 
 - 只产提示词与项目文件，不调用生成 API、不做剪辑执行；check.py / check.mjs 只读校验项目 Markdown，同样不调 API、不改文件
-- `check.mjs`（V3.24）：**有 Python 时自动委托 check.py（权威全量）并返回其退出码；无 Python 时只跑默认 K1-K17 子集**。A16-A20 不属于默认门，仅在 Python 侧可用；`VIGEN_NODE_NO_DELEGATE=1` 强制本地子集，`VIGEN_PYTHON`/`VIGEN_CHECK_PY` 可覆盖解释器与委托脚本（测试用）。现有 Node 扩展门代码保留为遗留实现、不再注册
+- `check.mjs`（V3.24）：**有 Python 时自动委托 check.py（权威全量）并返回其退出码；无 Python 时只跑默认 K1-K17 子集**。A16-A21 不属于默认门，仅在 Python 侧可用；`VIGEN_NODE_NO_DELEGATE=1` 强制本地子集，`VIGEN_PYTHON`/`VIGEN_CHECK_PY` 可覆盖解释器与委托脚本（测试用）。现有 Node 扩展门代码保留为遗留实现、不再注册
 - **A16（先锁后写）是 opt-in 审计**：`--gate A16` 机检风格圣经逐字/入画 REF 登记/持续在场三项；技术动作与朝向三要素仍人工核对
 - **A17（执行契约留痕）不是默认门，但批次验收必须通过**；核验方式与 Node 降级口径见 [执行契约](references/production-workflow.md) 第四节
 - **A18（图片约束预算）是 opt-in 审计**：`--gate A18` 对 03 单张图提示词 >260 汉字或约束词 >10 处报警；技术参考图/文字排版类豁免。警告后按 prompt-rules 0.12 删减，不为过 A18 删承重锚
